@@ -87,5 +87,46 @@ try{
   await page.locator('.bb-toggle').click();await page.waitForFunction(()=>document.querySelector('#wires').getBoundingClientRect().height===1000);await page.getByRole('button',{name:'Отверстие A1',exact:true}).click();await page.getByRole('button',{name:'Отверстие F1',exact:true}).click();assert.equal((await state()).wires.length,9);await wireEndpoints();
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
   console.log('PASS arrange without resetting code/wires, responsive boundaries, mobile guide and full-height breadboard');
+  // Real touch events cover implicit pointer capture and scrolling while a
+  // student holds a wire to reach a contact outside the initial phone viewport.
+  const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  phone.on('pageerror',e=>errors.push(e.message));
+  await phone.addInitScript(data=>localStorage.setItem('nexora-progress-v1',JSON.stringify(data)),fixture);
+  await phone.goto(`http://127.0.0.1:${port}`);
+  const board=phone.locator('body.workbench-open #board');
+  await board.waitFor();
+  await board.evaluate(el=>el.scrollIntoView({block:'center'}));
+  const contact=id=>board.locator(`[data-pin="${id}"]`);
+  const center=async id=>{
+    const r=await contact(id).boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2};
+  };
+  const touch=await phone.context().newCDPSession(phone);
+  const dispatch=(type,point)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
+  const area=await board.boundingBox();
+  const from=await center('uno:13');
+  assert.ok((await center('led:A')).x>area.x+area.width);
+  await dispatch('touchStart',from);
+  await dispatch('touchMove',{x:area.x+area.width-12,y:from.y});
+  await phone.waitForFunction(()=>{const b=document.querySelector('#board');return b.scrollLeft+b.clientWidth>=b.scrollWidth-1;});
+  await dispatch('touchMove',await center('led:A'));
+  await board.locator('[data-pin="led:A"].wire-target').waitFor();
+  await phone.screenshot({path:`${out}/touch-wire.png`});
+  await dispatch('touchEnd');
+  const phoneWires=()=>phone.evaluate(()=>window.nexoraWorkshop.getState().wires.map(w=>[w.a,w.b]));
+  assert.deepEqual(await phoneWires(),[['uno:13','led:A']]);
+  await dispatch('touchStart',await center('led:C'));
+  await dispatch('touchMove',await center('led:A'));
+  await board.locator('.wire-preview').waitFor({state:'attached'});
+  await dispatch('touchCancel');
+  assert.equal(await board.locator('.wire-target,.wire-preview,.pin.selected').count(),0);
+  await dispatch('touchStart',await center('led:C'));
+  await dispatch('touchMove',await center('r:2'));
+  await dispatch('touchMove',await center('led:C'));
+  await dispatch('touchEnd');
+  assert.equal((await phoneWires()).length,1,'returning to C does not snap to the adjacent A');
+  await contact('led:C').tap();await contact('r:2').tap();
+  assert.deepEqual(await phoneWires(),[['uno:13','led:A'],['led:C','r:2']]);
+  assert.deepEqual(errors,[]);
+  console.log('PASS touch wiring across the canvas, cancellation and two-tap connection');
 }catch(error){console.error('Browser errors',errors,'Failed assets',missing);await page.screenshot({path:`${out}/failure.png`,fullPage:true}).catch(()=>{});throw error;
 }finally{await browser.close();server.kill();}

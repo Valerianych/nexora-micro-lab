@@ -21,8 +21,24 @@ try{
     assert.ok(boxes.scroll<=boxes.client+1,JSON.stringify(boxes));assert.ok(boxes.body<=boxes.viewport+1,JSON.stringify(boxes));
   }
   await page.goto(`http://127.0.0.1:${port}`);await page.waitForFunction(()=>window.nexoraWorkshop);
+  assert.equal(await page.locator('a[href*="lab/"]').count(),0);
+  assert.match(await page.locator('#start-game').innerText(),/Взять дело/);
+  await page.setViewportSize({width:390,height:844});
   await page.locator('#start-game').click();
-  for(let i=0;i<4;i++)await page.locator('[data-intro-action]').click();
+  async function visibleFrame(label){
+    const newest=page.locator('.comic-intro-panel.is-new');
+    await newest.evaluate(node=>Promise.all(node.getAnimations().map(anim=>anim.finished)));
+    const shot=await newest.locator('.comic-intro-image').boundingBox();
+    assert.ok(shot.y>=-5&&shot.y+shot.height<=844,label);
+  }
+  for(let i=0;i<4;i++){
+    await page.locator('.is-new [data-intro-action]').waitFor();
+    await visibleFrame(`mobile frame ${i+1} is visible`);
+    await page.locator('.is-new [data-intro-action]').click();
+  }
+  await page.locator('[data-diagnostic-check="program"]').waitFor();
+  await visibleFrame('the workshop illustration opens above the evidence');
+  await page.setViewportSize({width:1440,height:1000});
   await page.locator('[data-diagnostic-check="program"]').click();
   const firstDiagnosis=await progress();await page.locator('[data-diagnostic-check="program"]').click();
   assert.equal((await progress()).game.score,firstDiagnosis.game.score);assert.equal((await progress()).game.journal.length,firstDiagnosis.game.journal.length);
@@ -73,10 +89,24 @@ try{
   assert.equal(await page.locator('.connection-instruction-row:visible').count(),0,'wiring solution is hidden by default');
   await page.locator('#next').click();assert.match(await page.locator('#lesson-content').innerText(),/Выбери соединения сама/);
   assert.equal(await page.locator('.first-circuit-hint').getAttribute('open'),null);
-  for(const [a,b] of [['uno:13','led:A'],['led:C','r:2'],['r:1','uno:GND.2']]){
-    await page.locator(`#board [data-pin="${a}"]`).click();await page.locator(`#board [data-pin="${b}"]`).click();
-  }
-  assert.equal(await page.evaluate(()=>window.nexoraWorkshop.getState().wires.length),3);
+  const pin=id=>page.locator(`#board [data-pin="${id}"]`);
+  const wiring=()=>page.evaluate(()=>window.nexoraWorkshop.getState().wires);
+  assert.equal((await wiring()).length,0,'the intern assembles the circuit from scratch');
+  await page.locator('#board').scrollIntoViewIfNeeded();
+  await pin('uno:13').hover();await page.mouse.down();await pin('led:A').hover();
+  await page.locator('#wires .wire-preview').waitFor();
+  await page.locator('[data-pin="led:A"].wire-target').waitFor();
+  assert.equal((await wiring()).length,0,'a preview is not a connection');
+  await page.keyboard.press('Escape');await page.mouse.up();
+  assert.equal((await wiring()).length,0);
+  assert.equal(await page.locator('.wire-preview,.wire-target,#board .pin.selected').count(),0);
+  await pin('uno:13').dragTo(pin('led:A'));
+  assert.equal(await page.locator('#board .pin.selected').count(),0,'drag must not leave the start pin selected');
+  await pin('led:A').dragTo(pin('uno:13'));
+  assert.equal((await wiring()).length,1,'drag cannot add a duplicate wire');
+  await pin('led:C').click();await pin('r:2').click();
+  await pin('r:1').press('Enter');await pin('uno:GND.2').press('Enter');
+  assert.deepEqual((await wiring()).map(w=>[w.a,w.b]),[['uno:13','led:A'],['led:C','r:2'],['r:1','uno:GND.2']]);
   const firstEditor=page.locator('#code-editor .cm-content');
   assert.equal(await firstEditor.getAttribute('contenteditable'),'true');
   assert.equal(await page.locator('[data-signal-setup],#signal-program-tools,.signal-exercise').count(),0,'ordinary lessons use editable C++ only');
@@ -116,8 +146,6 @@ try{
   await page.setViewportSize({width:1366,height:768});
   await page.evaluate(()=>window.scrollTo(0,0));await controlsInView();
   assert.equal(await page.locator('.connections').evaluate(el=>el.open),false);
-  const pin=id=>page.locator(`#board [data-pin="${id}"]`);
-  const wiring=()=>page.evaluate(()=>window.nexoraWorkshop.getState().wires);
   const originalWiring=await wiring();
   const meterValue=page.locator('#meter-value'),range=page.locator('#meter-range');
   const red=page.locator('[data-probe=red]'),black=page.locator('[data-probe=black]');

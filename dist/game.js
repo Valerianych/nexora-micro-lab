@@ -614,7 +614,13 @@ function renderIntro() {
   storyAction = advanceIntro;
   comicIntro.innerHTML = `<div class="comic-intro-head"><div><span class="comic-intro-kicker">ВИЗУАЛЬНАЯ НОВЕЛЛА / ДЕЛО 001</span><h2>Тишина перед первым импульсом</h2></div><span class="comic-intro-count">${String(state.introStep + 1).padStart(2, '0')} / ${String(introPanels.length).padStart(2, '0')}</span></div><div class="comic-intro-grid">${visiblePanels.map((panel, index) => `<article class="comic-intro-panel${index === state.introStep ? ' is-new' : ''}" data-index="${index}"><div class="comic-intro-image"><img src="${panel.src}" alt="${panel.alt}" width="1280" height="720" loading="eager" decoding="sync" style="object-position:${panel.position}"><span class="comic-intro-number">${String(index + 1).padStart(2, '0')}</span></div><div class="comic-intro-caption"><span class="comic-intro-panel-kicker">${panel.kicker}</span><h3>${panel.title}</h3><p>${panel.text}</p>${index===0?investigationNote():''}${index === state.introStep ? `<button class="accent comic-intro-action" data-intro-action="advance">${panel.action}</button>` : ''}</div></article>`).join('')}</div>`;
   const newest = comicIntro.querySelector('.comic-intro-panel.is-new');
-  if (newest && state.introStep > 0) requestAnimationFrame(() => newest.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  if (newest && matchMedia('(max-width: 760px)').matches) {
+    // On a phone the map would push the incoming call below the fold.
+    const anchor = state.introStep ? newest : comicIntro.querySelector('.comic-intro-grid');
+    anchor.scrollIntoView({block:'start'});
+  } else if (newest && state.introStep > 0) {
+    requestAnimationFrame(() => newest.scrollIntoView({behavior:'smooth',block:'nearest'}));
+  }
   });
 }
 
@@ -653,11 +659,16 @@ function renderStoryBeat({ room, location, status, frame, kicker, title, text, a
   scene.classList.remove('intro-active', 'scene-art-pending');
   scene.classList.add('story-active');
   if (!comicIntro) return;
+  const newScene = comicIntro.querySelector('.story-beat-panel h3')?.textContent !== title;
   comicIntro.hidden = false;
   comicIntro.className = 'comic-intro story-card';
   storyAction = action;
   comicIntro.innerHTML = `<div class="comic-intro-head"><div><span class="comic-intro-kicker">${kicker}</span><h2>Следующий шаг дела</h2></div><span class="comic-intro-count">${caption || image.caption || 'Нексора'}</span></div><div class="comic-intro-grid"><article class="comic-intro-panel story-beat-panel is-new" data-index="0"><div class="comic-intro-image${sheetAttrs(image)}"><img src="${image.src}" alt="${image.alt}" width="1280" height="720" loading="eager" decoding="sync" style="object-position:${image.position || 'center'}"><span class="comic-intro-number">●</span></div><div class="comic-intro-caption"><span class="comic-intro-panel-kicker">${kicker}</span><h3>${title}</h3><p>${text}</p>${voice ? `<blockquote class="comic-voice">${voice}</blockquote>` : ''}${extra}<button class="accent comic-intro-action" data-story-action="advance">${actionLabel}</button></div></article></div>`;
   onReady?.();
+  // Keep the student's place when an evidence check updates the same scene.
+  if (newScene && matchMedia('(max-width: 760px)').matches) {
+    comicIntro.querySelector('.comic-intro-grid').scrollIntoView({block:'start'});
+  }
   });
 }
 

@@ -4,6 +4,10 @@ body.workbench-open #site-header{min-height:54px;padding-block:8px}
 #sim-main{grid-template-rows:auto auto 1fr;align-content:start}
 #sim-main .sim-backbar{padding:9px 18px;gap:14px}
 #sim-main .sim-backbar button{font-size:13px;padding:8px 11px}
+#board .part{touch-action:auto}
+#board button[data-pin],#board .press-button{touch-action:none;user-select:none;-webkit-touch-callout:none}
+#wires .wire-preview{pointer-events:none;stroke-dasharray:8 5}
+#board button.wire-target{background:#c8f36b;box-shadow:0 0 0 2px #172e15,0 0 0 6px #c8f36b}
 .bench-bar{
   position:sticky;top:0;z-index:16;grid-column:1/-1;
   display:grid;grid-template-columns:max-content minmax(0,1fr) clamp(286px,26vw,450px);
@@ -64,6 +68,9 @@ body.workbench-open #site-header{min-height:54px;padding-block:8px}
 #sim-main .connections summary{font-size:14px;cursor:pointer}
 #sim-main #wire-count{margin-left:10px;font-weight:400}
 #sim-main .workspace>.board-hint{display:none}
+@media(max-width:800px){
+  #sim-main .workspace>.board-hint{display:block;margin:0 0 9px;font-size:13px;color:#dce7f3}
+}
 #sim-main .pin-help{margin:10px 0 0;min-height:0}
 #sim-main .code-panel>details{margin-top:16px}
 #sim-main .code-intro{color:#526376}

@@ -6,6 +6,7 @@ import {Emulator,inspectCircuit,inspectSensor} from './engine.js';
 import {mountControls} from './workbench-controls.js';
 import {signalDiagnosis,signalHintRange,pinName,tracePath,createExpectedTrace} from './signal-diagnostics.js';
 import {mountMultimeter} from './multimeter.js';
+import {enableWireDrag,wirePath} from './wire-drag.js';
 import {openEspWorkshop,closeEspWorkshop,resetEspProgress,isEspOpen,getEspState,runEsp,stopEsp,checkEspWorkbench} from './esp-workbench.js';
 import {missions} from './lessons.js';
 import {capstoneScaffold} from './career-cases.js';
@@ -54,7 +55,7 @@ window.addEventListener('nexora:flush-progress',saveWorkshop);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorkshop();});
 const board=$('board');const stage=make('div',{className:'stage'});board.append(stage);stage.append($('wires'));stage.append(board.querySelector('.board-hint'));
 const svg=$('wires');
-board.after(stage.querySelector('.board-hint'));
+board.before(stage.querySelector('.board-hint'));
 const pinHelp=make('div',{id:'pin-help',className:'pin-help',textContent:'Нажми на контакт в инструкции, чтобы найти его на схеме.'});
 pinHelp.setAttribute('role','status');board.after(pinHelp);
 let selectedWire=null;
@@ -380,6 +381,7 @@ for(const row of 'abcdefghij'){
   for(let col=1;col<=10;col++){
     const id=`bb:${row}${col}`,button=make('button',{className:'breadboard-hole',title:`${row.toUpperCase()}${col}`});
     button.setAttribute('aria-label',`Отверстие ${row.toUpperCase()}${col}`);button.dataset.group=(row<'f'?'upper':'lower')+col;
+    button.dataset.pin=id;
     if(row==='f')button.style.marginTop='14px';button.onclick=()=>pickPin(id);
     button.onpointerenter=()=>{for(const item of grid.querySelectorAll('button'))item.classList.toggle('net-highlight',item.dataset.group===button.dataset.group);};
     button.onpointerleave=()=>{for(const item of grid.querySelectorAll('button'))item.classList.remove('net-highlight');};
@@ -396,21 +398,30 @@ bbToggle.onclick=()=>{
 
 for(const c of palette){const btn=make('button',{title:'Выбрать цвет провода'});btn.style.background=c;btn.setAttribute('aria-label','Цвет провода: '+({[palette[0]]:'красный',[palette[1]]:'чёрный',[palette[2]]:'синий',[palette[3]]:'зелёный',[palette[4]]:'жёлтый'}[c]));btn.classList.toggle('selected',color===c);btn.onclick=()=>{color=c;for(const child of $('colors').children)child.classList.toggle('selected',child===btn);};$('colors').append(btn);}
 
-function selectPin(id){selected=id;for(const [key,{btn}] of pins){btn.classList.toggle('selected',key===id);btn.setAttribute('aria-pressed',String(key===id));}}
+const connectionHelp='Чтобы снять провод, нажми на него и выбери «Удалить провод». Детали можно двигать за название.';
+function selectPin(id){
+  selected=id;
+  for(const [key,{btn}] of pins){btn.classList.toggle('selected',key===id);btn.setAttribute('aria-pressed',String(key===id));}
+  $('connect-help').textContent=id?`Выбран ${displayPin(id)}. Укажи второй контакт. Esc — отмена.`:connectionHelp;
+}
 const meter=mountMultimeter(board.closest('.workspace'),pins,
   ()=>({sim,wires,pressed:parts.get('button').element.pressed,breadboard,busy,checking:testRunning}),
   ()=>{selectPin(null);chooseWire(null);clearPinGuide();}
 );
+enableWireDrag({
+  board,stage,svg,pins,enabled:()=>!testRunning&&!busy&&!meter.active,color:()=>color,tap:pickPin,
+  start(id){chooseWire(null);clearPinGuide();selectPin(id);explainPin(id);},
+  finish(from,to){
+    selectPin(null);
+    if(to){explainPin(to);addWire(from,to);}
+  }
+});
 function pickPin(id){
   if(testRunning||busy)return;
   chooseWire(null);clearPinGuide();explainPin(id);
   if(meter.probe(id))return;
   if(selected===id){selectPin(null);return;}
-  if(!selected){
-    selectPin(id);
-    $('connect-help').textContent=`Выбран ${displayPin(id)}. Теперь нажми на контакт назначения. Esc — отмена.`;
-    return;
-  }
+  if(!selected){selectPin(id);return;}
   addWire(selected,id);selectPin(null);
 }
 function addWire(a,b){if(!pins.has(a)||!pins.has(b)||a===b||(!breadboard&&(a.startsWith('bb:')||b.startsWith('bb:'))))throw new Error('Выбери два разных доступных контакта');if(wires.some(w=>w.a===a&&w.b===b||w.a===b&&w.b===a)){feedback('Это соединение уже есть.');return;}stop();wires.push({a,b,color});renderWires();feedback(missions[mission]?.independent?'Соединения изменены.':inspectCircuit(wires,false,breadboard).reason);}
@@ -436,11 +447,11 @@ function drawWires(){
   svg.replaceChildren();const rect=stage.getBoundingClientRect();
   for(const w of wires){
     const a=pins.get(w.a).btn.getBoundingClientRect(),b=pins.get(w.b).btn.getBoundingClientRect();
-    const x1=a.x+a.width/2-rect.x,y1=a.y+a.height/2-rect.y,x2=b.x+b.width/2-rect.x,y2=b.y+b.height/2-rect.y,middle=(x1+x2)/2;
+    const x1=a.x+a.width/2-rect.x,y1=a.y+a.height/2-rect.y,x2=b.x+b.width/2-rect.x,y2=b.y+b.height/2-rect.y;
     const group=document.createElementNS('http://www.w3.org/2000/svg','g');
     group.setAttribute('class','wire-group'+(selectedWire===w?' is-selected':''));
     group.setAttribute('role','button');group.setAttribute('tabindex','0');group.setAttribute('aria-label','Выбрать провод '+wireLabel(w));group.setAttribute('aria-pressed',String(selectedWire===w));
-    const d=`M ${x1},${y1} C ${middle},${y1} ${middle},${y2} ${x2},${y2}`;
+    const d=wirePath(x1,y1,x2,y2);
     for(const [cls,stroke] of [['wire-visible',w.color],['wire-hit','transparent']]){
       const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('class',cls);path.setAttribute('d',d);path.setAttribute('stroke',stroke);group.append(path);
     }
@@ -460,7 +471,8 @@ function renderWires(){
   if(!wires.includes(selectedWire))chooseWire(null);
   drawWires();$('wire-count').textContent=`Проводов: ${wires.length}`;$('wire-list').replaceChildren();
   wires.forEach(w=>{const li=make('li');const label=make('span',{textContent:wireLabel(w)});const remove=make('button',{textContent:'×',title:'Удалить провод'});remove.setAttribute('aria-label','Удалить '+wireLabel(w));remove.onclick=()=>removeWire(w);li.append(label,remove);$('wire-list').append(li);});
-  $('connect-help').textContent='Для удаления нажми на провод на схеме, затем «Удалить провод». Контакты соединяются двумя нажатиями. Детали можно двигать за название.';queueDraftSave();
+  if(!selected)$('connect-help').textContent=connectionHelp;
+  queueDraftSave();
 }
 window.addEventListener('resize',refreshCanvas);
 new ResizeObserver(refreshCanvas).observe(stage);
