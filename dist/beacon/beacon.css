@@ -62,6 +62,9 @@ h2{margin:0;font-size:clamp(20px,1.8vw,27px);font-weight:600;letter-spacing:-.4p
 .primary:hover{background:#e2ffa4}
 .primary:focus-visible{outline-color:white}
 .actions>:first-child,#edit,#review,.hypotheses{margin-top:18px}
+.go-lab{display:none;color:var(--acid);text-underline-offset:4px;padding-block:12px}
+[data-stage=finish] .go-lab{display:block;width:fit-content}
+@media(max-width:760px){.go-lab{margin-inline:auto}}
 .hypotheses{display:grid;max-width:465px;gap:8px;margin-top:18px}
 .hypotheses button{display:flex;align-items:center;gap:13px;min-height:44px;background:#162434ec;border:1px solid #495d70;padding:10px 15px;text-align:left;line-height:1.26;border-radius:9px;font-weight:500}
 .hypotheses button::before{content:"";flex:none;width:11px;height:11px;border:1.5px solid #9db1c7;border-radius:50%}

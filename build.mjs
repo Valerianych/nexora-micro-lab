@@ -1,4 +1,5 @@
 import {build} from 'esbuild';
+import {buildLab} from './lab/build.mjs';
 import {cp,mkdir,writeFile,readFile} from 'node:fs/promises';
 await mkdir('dist/avr',{recursive:true});
 await cp('node_modules/@horang-corp/avr-gcc-wasm','dist/avr',{recursive:true});
@@ -17,6 +18,7 @@ manifest.headerFiles=manifest.headerFiles.filter(file=>{
 });
 await writeFile(manifestPath,JSON.stringify(manifest));
 await build({entryPoints:['main.js'],bundle:true,format:'esm',outfile:'dist/app.js',minify:true,target:'es2022'});
+await buildLab();
 await build({entryPoints:['esp-worker.js'],bundle:true,alias:{stream:'stream-browserify',util:'util/'},inject:['esp-browser-globals.js'],define:{global:'globalThis'},format:'esm',outfile:'dist/esp-worker.js',minify:true,target:'es2022'});
 await cp('career-cases.js','dist/career-cases.js');
 await cp('game.js','dist/game.js');

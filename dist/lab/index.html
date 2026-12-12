@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b131e">
+  <title>Световой пароль · Практикум Arduino · Нексора</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 32'%3E%3Crect width='36' height='32' rx='8' fill='%230b131e'/%3E%3Cpath d='M1 22h7V5h4l12 22h4V10h7' fill='none' stroke='%23d2f675' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="lab.css">
+</head>
+<body data-lesson="loop">
+<header><div class="wrap bar">
+  <a class="brand" href="../" title="Открыть основной квест"><svg width="32" height="28" viewBox="0 0 36 32" fill="none" aria-hidden="true"><path d="M1 22h7V5h4l12 22h4V10h7" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/></svg>Нексора</a>
+  <nav aria-label="Практикум Arduino">
+    <button data-lesson="loop"><span>01</span> ОАиП</button>
+    <button data-lesson="port"><span>02</span> ААС</button>
+    <button data-lesson="pair"><span>03</span> Свой проект</button>
+  </nav>
+  <button class="journal" id="open-journal"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 4h15v17H5zM9 4v17m-6-12h4m-4 6h4m5-6h5m-5 4h4"/></svg>Журнал</button>
+</div></header>
+<main class="wrap">
+  <section class="brief">
+    <div class="art"></div>
+    <div class="mission">
+      <div class="subject-line"><div class="eyebrow" id="subject">Практикум Arduino</div><button id="alternate" class="link" hidden></button></div>
+      <h1 id="title">Три вспышки подряд</h1>
+      <p id="task">Загружаем верстак…</p>
+    </div>
+  </section>
+  <div class="workspace">
+    <section class="panel source" aria-label="Редактор программы">
+      <div class="toolbar">
+        <h2><span class="code-symbol">&lt;/&gt;</span> <span id="file-name">signal.ino</span></h2>
+        <div class="tools">
+          <button id="reset" title="Вернуть исходный скетч" aria-label="Вернуть исходный скетч"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></svg></button>
+          <button id="save" title="Скачать программу для Arduino IDE" aria-label="Скачать скетч .ino"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></button>
+          <button class="main-action" id="run" disabled>Запустить</button>
+        </div>
+      </div>
+      <div id="editor"></div>
+      <div class="console">
+        <div class="line"><strong id="status">Готово к запуску</strong><button class="link" id="help">Подсказка</button></div>
+        <p id="message" role="status"></p>
+        <button class="link onward" id="next" hidden></button>
+      </div>
+    </section>
+    <section class="panel bench" aria-label="Модель Arduino Uno и сигнал">
+      <div class="toolbar">
+        <h2>Arduino Uno <span class="sub">R3</span></h2>
+        <div class="switch" aria-label="Вывод для красного провода" role="group"><span>Провод</span>
+          <button data-pin="13">D13</button><button data-pin="12">D12</button><button data-pin="8">D8</button>
+        </div>
+      </div>
+      <div id="canvas">
+        <div id="assembly">
+          <wokwi-arduino-uno id="uno" aria-hidden="true" inert></wokwi-arduino-uno>
+          <svg width="630" height="340" viewBox="0 0 630 340" role="img" aria-label="Плата, резистор 220 Ом и внешний зелёный светодиод">
+            <defs>
+              <linearGradient id="ceramic" x2="0" y2="1"><stop stop-color="#957443"/><stop offset=".25" stop-color="#ffedc8"/><stop offset=".5" stop-color="#f2d191"/><stop offset="1" stop-color="#916437"/></linearGradient>
+              <linearGradient id="glass"><stop stop-color="#175640"/><stop offset=".35" stop-color="#55ba73"/><stop offset=".74" stop-color="#236441"/><stop offset="1" stop-color="#0d482c"/></linearGradient>
+              <radialGradient id="shine"><stop stop-color="#ffffce"/><stop offset=".44" stop-color="#dfff79"/><stop offset="1" stop-color="#60f350"/></radialGradient>
+              <radialGradient id="glow"><stop stop-color="#96ff83" stop-opacity=".7"/><stop offset="1" stop-color="#87ff63" stop-opacity="0"/></radialGradient>
+              <path id="wire-path"/>
+            </defs>
+            <g stroke-linecap="round" fill="none">
+              <path d="M240 301V310Q240 321 251 321H543Q562 321 562 302V221" stroke="#7193ae" stroke-width="9"/>
+              <path d="M240 301V310Q240 321 251 321H543Q562 321 562 302V221" stroke="#111826" stroke-width="6"/>
+              <path d="M390 60H489" stroke="#b3c5d5" stroke-width="4"/>
+              <use href="#wire-path" stroke="#571c1b" stroke-width="10"/>
+              <use href="#wire-path" stroke="#fe654e" stroke-width="7"/>
+              <use href="#wire-path" stroke="#ffb58f" stroke-width="1.7" y="-2"/>
+            </g>
+            <g transform="translate(408 49)">
+              <rect width="79" height="22" rx="8" fill="url(#ceramic)"/>
+              <path d="M13 0v22m14 0V0" stroke="#ca3627" stroke-width="7"/>
+              <path d="M44 0v22" stroke="#713625" stroke-width="7"/>
+              <path d="M65 0v22" stroke="#c19532" stroke-width="5"/>
+              <path d="M5 5h68" stroke="white" opacity=".35" stroke-width="3"/>
+            </g>
+            <g transform="translate(548 170)">
+              <circle r="91" fill="url(#glow)" class="light"/>
+              <path d="M-61 -110H-58Q-45 -110 -45 -97V42Q-45 56 -31 56H-12V22M14 56V22" stroke="#c1d3df" stroke-width="4" fill="none" stroke-linejoin="round"/>
+              <path d="M-30 20V-9A30 30 0 0 1 30-9V20Z" fill="url(#glass)" stroke="#77c983" stroke-width="1.5"/>
+              <path d="M-12 21V-7H-7M14 21V-12H0V-2H14" stroke="#112f1a" opacity=".45" stroke-width="5" fill="none"/>
+              <path class="light" d="M-30 20V-9A30 30 0 0 1 30-9V20Z" fill="url(#shine)"/>
+              <rect x="-34" y="16" width="68" height="12" rx="4" fill="#429462" stroke="#8bd893"/>
+              <path d="M-20 1V-11Q-19-24-9-27" stroke="white" opacity=".54" stroke-width="6" fill="none" stroke-linecap="round"/>
+            </g>
+            <g class="labels">
+              <text x="448" y="32" text-anchor="middle">220 Ω</text>
+              <text id="wire-label" x="195" y="25" text-anchor="middle">D13</text>
+              <text x="229" y="326" text-anchor="end">GND</text>
+              <text x="520" y="251" text-anchor="middle">+</text><text x="582" y="251" text-anchor="middle">−</text>
+              <text x="440" y="278">Внешний LED</text>
+              <text x="266" y="240" text-anchor="middle" font-size="15" fill="#d0d5da">ATmega328P</text>
+              <text x="43" y="39">L · D13</text>
+            </g>
+            <path d="M110 35H133L179 99V115" fill="none" stroke="#f4b65d" stroke-width="1.6" stroke-dasharray="4 4"/>
+            <circle cx="179" cy="115" r="11" stroke="#edb86a" fill="none" stroke-width="1.8"/>
+            <circle id="lamp-l" cx="179" cy="115" r="7" fill="#ffbc43"/>
+          </svg>
+        </div>
+      </div>
+      <div class="instrument">
+        <div class="line">
+          <div class="tabs"><button id="scope-tab">Сигнал</button><button id="bits-tab">Порт B</button></div>
+          <div class="time"><span id="clock">0,00 с</span><button class="link" id="pause" disabled>Пауза</button></div>
+        </div>
+        <div id="scope">
+          <div class="trace"><span>L · D13</span><svg viewBox="0 0 300 30" preserveAspectRatio="none"><path id="built-path"/></svg></div>
+          <div class="trace"><span id="led-name">LED · D13</span><svg viewBox="0 0 300 30" preserveAspectRatio="none"><path id="led-path"/></svg></div>
+          <div class="axis"><span>0 с</span><span>1 с</span><span>2 с</span><span>3 с</span></div>
+        </div>
+        <div id="bits" hidden>
+          <table><thead><tr><th>Бит</th><th>7</th><th>6</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>0</th><th>HEX</th></tr></thead>
+          <tbody><tr id="ddr"></tr><tr id="port"></tr></tbody></table>
+          <p id="reading"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer>
+    <span id="memory">Эмулятор ATmega328P · 16 МГц</span>
+    <button class="link" id="hardware">На свою Arduino</button>
+    <button class="link" id="about">Как устроена плата</button>
+    <button class="link" id="teach">Для преподавателя</button>
+    <a href="../">Перейти к квесту →</a>
+  </footer>
+</main>
+<dialog id="modal" aria-labelledby="modal-title">
+  <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
+  <div class="eyebrow">Нексора · Arduino Uno</div>
+  <h2 id="modal-title"></h2>
+  <div id="content"></div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
