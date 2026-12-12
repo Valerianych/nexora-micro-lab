@@ -3,6 +3,9 @@ import '@wokwi/elements/dist/esm/led-element.js';
 import '@wokwi/elements/dist/esm/resistor-element.js';
 import '@wokwi/elements/dist/esm/pushbutton-element.js';
 import {Emulator,inspectCircuit,inspectSensor} from './engine.js';
+import {mountControls} from './workbench-controls.js';
+import {signalDiagnosis,signalHintRange,pinName,tracePath,createExpectedTrace} from './signal-diagnostics.js';
+import {mountMultimeter} from './multimeter.js';
 import {openEspWorkshop,closeEspWorkshop,resetEspProgress,isEspOpen,getEspState,runEsp,stopEsp,checkEspWorkbench} from './esp-workbench.js';
 import {missions} from './lessons.js';
 import {capstoneScaffold} from './career-cases.js';
@@ -13,8 +16,8 @@ import {readProgress, writeProgress, restoreWorkshop, clearWorkshop} from './pro
 import {analyzeSiren} from './case-two.js';
 import {restoreEditableFirstSketch} from './case-one.js';
 import {arduinoWords,serialWords,analyzeSketch,compilerDiagnostics,sketchSymbols} from './arduino-language.js';
-import {Compartment,EditorState} from '@codemirror/state';
-import {EditorView,drawSelection,highlightActiveLine,keymap,lineNumbers,highlightSpecialChars,placeholder} from '@codemirror/view';
+import {Compartment,EditorState,StateEffect,StateField} from '@codemirror/state';
+import {EditorView,Decoration,drawSelection,highlightActiveLine,keymap,lineNumbers,highlightSpecialChars,placeholder} from '@codemirror/view';
 import {defaultKeymap,history,historyKeymap,indentWithTab} from '@codemirror/commands';
 import {bracketMatching,defaultHighlightStyle,HighlightStyle,indentOnInput,syntaxHighlighting} from '@codemirror/language';
 import {autocompletion,closeBrackets,closeBracketsKeymap,completionKeymap,snippetCompletion} from '@codemirror/autocomplete';
@@ -23,6 +26,11 @@ import {tags} from '@lezer/highlight';
 import {cpp} from '@codemirror/lang-cpp';
 
 const $=id=>document.getElementById(id), make=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
+mountControls($('sim-main'));
+const compactScreen=matchMedia('(max-height: 880px), (max-width: 1190px)');
+const connections=document.querySelector('#sim-main .connections');
+connections.open=!compactScreen.matches;
+compactScreen.addEventListener('change',()=>{connections.open=!compactScreen.matches;});
 const palette=['#e04f50','#2f3545','#3985c9','#65a947','#bf8a2e'];
 let wires=[],selected=null,color=palette[0],mission=0,step=0,running=false,busy=false,sim=null,raf=0,compileWorker=null,cancelCompile=null,runId=0,lastHex=null,lastSource='',completed=new Set(),testRunning=false,serialText='';
 const pins=new Map(),parts=new Map();
@@ -47,8 +55,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorksho
 const board=$('board');const stage=make('div',{className:'stage'});board.append(stage);stage.append($('wires'));stage.append(board.querySelector('.board-hint'));
 const svg=$('wires');
 board.after(stage.querySelector('.board-hint'));
-const pinHelp=make('div',{id:'pin-help',className:'pin-help',textContent:'Нажми на название контакта в инструкции — он подсветится на схеме.'});
-pinHelp.setAttribute('role','status');board.before(pinHelp);
+const pinHelp=make('div',{id:'pin-help',className:'pin-help',textContent:'Нажми на контакт в инструкции, чтобы найти его на схеме.'});
+pinHelp.setAttribute('role','status');board.after(pinHelp);
 let selectedWire=null;
 const wireTools=make('div',{className:'wire-tools',hidden:true});
 wireTools.setAttribute('role','group');wireTools.setAttribute('aria-label','Выбранный провод');
@@ -61,6 +69,19 @@ wireCancel.onclick=()=>chooseWire(null);
 board.addEventListener('click',event=>{if(!event.target.closest('.wire-tools,.wire-group'))chooseWire(null);});
 const codeField=$('code'),codeMount=$('code-editor'),codeEditable=new Compartment();
 let codeView=null,compileDiags=[];
+const hintMark=StateEffect.define();
+const markedCode=StateField.define({
+  create:()=>Decoration.none,
+  update(value,tr){
+    if(tr.docChanged)return Decoration.none;
+    for(const effect of tr.effects)if(effect.is(hintMark)){
+      const range=effect.value;
+      return range?Decoration.set([Decoration.mark({class:'cm-signal-reference'}).range(range.from,range.to)]):Decoration.none;
+    }
+    return value;
+  },
+  provide:field=>EditorView.decorations.from(field)
+});
 const scaffoldButton=make('button',{id:'scaffold-button',type:'button',textContent:'Вставить учебный каркас'});
 scaffoldButton.hidden=true;
 document.querySelector('.code-toolbar')?.append(scaffoldButton);
@@ -145,11 +166,17 @@ function initCodeEditor(){
   if(!codeMount||!codeField)return;
   codeView=new EditorView({
     state:EditorState.create({doc:codeField.value,extensions:[
-      codeEditable.of(EditorView.editable.of(true)),cpp(),lineNumbers(),highlightSpecialChars(),history(),drawSelection(),bracketMatching(),closeBrackets(),indentOnInput(),syntaxHighlighting(defaultHighlightStyle,{fallback:true}),syntaxHighlighting(arduinoHighlight),editorTheme,highlightActiveLine(),
+      codeEditable.of(EditorView.editable.of(true)),markedCode,cpp(),lineNumbers(),highlightSpecialChars(),history(),drawSelection(),bracketMatching(),closeBrackets(),indentOnInput(),syntaxHighlighting(defaultHighlightStyle,{fallback:true}),syntaxHighlighting(arduinoHighlight),editorTheme,highlightActiveLine(),
       keymap.of([...closeBracketsKeymap,...completionKeymap,...defaultKeymap,...historyKeymap,indentWithTab]),
       autocompletion({override:[completionSource],activateOnTyping:true,defaultKeymap:true,maxRenderedOptions:12}),
       linter(view=>[...analyzeSketch(view.state.doc.toString()),...compileDiags],{delay:550}),lintGutter(),placeholder('Напиши программу Arduino…'),
-      EditorView.updateListener.of(update=>{if(!update.docChanged)return;codeField.value=update.state.doc.toString();compileDiags=[];showCodeDiagnostics(analyzeSketch(codeField.value));if(running||busy)stop();queueDraftSave();}),
+      EditorView.updateListener.of(update=>{
+        if(!update.docChanged)return;
+        codeField.value=update.state.doc.toString();compileDiags=[];showCodeDiagnostics(analyzeSketch(codeField.value));
+        if(running||busy)stop();
+        if(!restoringDraft)feedback('Код изменён. Запусти программу, чтобы проверить результат.');
+        queueDraftSave();
+      }),
     ]}),parent:codeMount,
   });
   codeField.hidden=true;showCodeDiagnostics(analyzeSketch(codeField.value));
@@ -168,7 +195,86 @@ const partSpecs=[
  {id:'sensor',tag:'div',label:'ДАТЧИК TMP36',x:520,y:285,w:116,h:92,scale:1,virtualPins:sensorPins},
 ];
 
-function feedback(text,type=''){if(type==='error')window.dispatchEvent(new CustomEvent('nexora:learning-feedback',{detail:{mission,kind:type,text}}));const el=$('feedback');el.textContent=text;el.className='feedback '+type;}
+const signalHint=$('signal-hint');
+let diagnosis=null,lastTraceTime=0,traceVerdict='',expectedTrace=null;
+function clearSignalGuide(){
+  if(diagnosis)pins.get(diagnosis.source)?.btn.classList.remove('signal-pin');
+  if(codeView?.state.field(markedCode).size)codeView.dispatch({effects:hintMark.of(null)});
+}
+signalHint.addEventListener('toggle',()=>{
+  signalHint.querySelector('summary').textContent=signalHint.open?'Скрыть подсказку':'Показать подсказку';
+  if(!signalHint.open||!diagnosis){clearSignalGuide();return;}
+  const pin=pins.get(diagnosis.source)?.btn;
+  const range=signalHintRange(currentCode(),diagnosis);
+  if(pin){
+    pin.classList.add('signal-pin');
+    const rect=pin.getBoundingClientRect(),area=board.getBoundingClientRect();
+    if(rect.left<area.left||rect.right>area.right)board.scrollLeft+=rect.left-area.left-area.width/2;
+    if(rect.top<area.top||rect.bottom>area.bottom)board.scrollTop+=rect.top-area.top-area.height/2;
+  }
+  if(range&&codeView){
+    codeView.dispatch({effects:[hintMark.of(range),EditorView.scrollIntoView(range.from,{y:'center'})]});
+  }
+  signalHint.querySelector('p').textContent=diagnosis.hint+(range?' Строка '+codeView.state.doc.lineAt(range.from).number+' подсвечена.':'');
+});
+function feedback(text,type='',guide=null){
+  if(guide?.hint&&diagnosis?.text===text)return;
+  clearSignalGuide();
+  diagnosis=guide?.hint?guide:null;
+  signalHint.open=false;signalHint.hidden=!diagnosis;
+  if(type==='error')window.dispatchEvent(new CustomEvent('nexora:learning-feedback',{detail:{mission,kind:type,text}}));
+  const el=$('feedback');el.textContent=text;el.className='feedback '+type;
+  el.parentElement.scrollTop=0;
+}
+function resetTrace(){
+  lastTraceTime=0;traceVerdict='';
+  expectedTrace=mission===FREE||workbenchMode==='observe'?null:createExpectedTrace(mission,missions[mission].pattern);
+  $('signal-target').hidden=!expectedTrace;
+  $('signal-expected').setAttribute('d',expectedTrace?.path(0)||'');
+  $('signal-line').removeAttribute('d');
+  $('signal-label').textContent='Внешний LED';
+  $('signal-state').textContent='Нет данных';
+  $('sim-time').textContent='0.00 с';
+  setTraceScale(0);
+}
+function recordInputs(){
+  if(sim&&running)expectedTrace?.inputs(sim.cpu.cycles/16000000,sim.pressed,temperature);
+  meter.sample();
+}
+function setTraceScale(start){
+  const labels=document.querySelectorAll('#signal-monitor .signal-scale span');
+  labels.forEach((label,i)=>{label.textContent=(start+i).toFixed(start?1:0).replace('.',',')+' с';});
+}
+function readBlink(source,now){
+  return signalDiagnosis({source,changes:sim.transitions,outputs:sim.outputs,now,transfer:workbenchMode==='transfer',phase:mission<2?missions[mission].pattern[0]:.5});
+}
+function showSignal(result){
+  feedback(result.text,result.kind==='error'?'error':'',result);
+}
+function updateTrace(now){
+  meter.sample();
+  if(now-lastTraceTime<.05)return;
+  lastTraceTime=now;
+  const circuit=sim.circuit;
+  const source=circuit.led?.source,changes=sim.transitions;
+  if(expectedTrace)$('signal-expected').setAttribute('d',expectedTrace.path(now));
+  $('signal-label').textContent=source?'LED · '+pinName(source):'Внешний LED';
+  $('signal-line').setAttribute('d',tracePath(changes,now,sim.led));
+  setTraceScale(Math.max(0,now-3));
+  const last=changes.at(-1),previous=changes.at(-2);
+  $('signal-state').textContent=!source?'Нет цепи':previous&&now-last.time<1.5?
+    (previous.value?'Свет ':'Пауза ')+Math.round((last.time-previous.time)*1000)+' мс':sim.led?'Горит':'Не горит';
+  if(mission>1||!source||circuit.error)return;
+  const result=readBlink(source,now);
+  const verdict=result.focus||result.kind;
+  if(result.kind==='waiting'||verdict===traceVerdict)return;
+  traceVerdict=verdict;
+  if(result.kind==='error'){
+    showSignal(result);
+  }else{
+    feedback('Маяк на '+pinName(source)+' мигает в заданном ритме. Нажми «Проверить».','success');
+  }
+}
 function log(text){$('console').textContent=text;}
 function setLight(data){parts.get('led').element.value=data.led;parts.get('uno').element.led13=data.led13;badge.textContent='Светодиод: '+(data.led?'включён':'выключен');badge.classList.toggle('lit',data.led);}
 
@@ -261,7 +367,7 @@ document.querySelector('.toolbar').append(bbToggle);
 const sensorControl=make('label',{className:'sensor-control'});sensorControl.innerHTML='<span>Температура</span><input id="temperature" type="range" min="0" max="60" value="25" step="1"><b id="temperature-value">25 °C</b>';document.querySelector('.toolbar').append(sensorControl);
 const temperatureInput=sensorControl.querySelector('input');
 function syncTemperatureUI(){temperatureInput.value=String(temperature);sensorControl.querySelector('b').textContent=`${temperature} °C`;const reading=document.querySelector('.sensor-reading');if(reading)reading.textContent=`${temperature} °C`;}
-temperatureInput.oninput=()=>{temperature=Number(temperatureInput.value);syncTemperatureUI();if(sim)sim.setTemperature(temperature);queueDraftSave();};
+temperatureInput.oninput=()=>{temperature=Number(temperatureInput.value);syncTemperatureUI();if(sim)sim.setTemperature(temperature);recordInputs();queueDraftSave();};
 
 const bb=make('div',{className:'breadboard-panel'});bb.hidden=true;stage.append(bb);
 const bbTitle=make('strong',{textContent:'МАКЕТНАЯ ПЛАТА · УЧЕБНЫЙ ФРАГМЕНТ'});bb.append(bbTitle);
@@ -291,7 +397,22 @@ bbToggle.onclick=()=>{
 for(const c of palette){const btn=make('button',{title:'Выбрать цвет провода'});btn.style.background=c;btn.setAttribute('aria-label','Цвет провода: '+({[palette[0]]:'красный',[palette[1]]:'чёрный',[palette[2]]:'синий',[palette[3]]:'зелёный',[palette[4]]:'жёлтый'}[c]));btn.classList.toggle('selected',color===c);btn.onclick=()=>{color=c;for(const child of $('colors').children)child.classList.toggle('selected',child===btn);};$('colors').append(btn);}
 
 function selectPin(id){selected=id;for(const [key,{btn}] of pins){btn.classList.toggle('selected',key===id);btn.setAttribute('aria-pressed',String(key===id));}}
-function pickPin(id){if(testRunning||busy)return;chooseWire(null);clearPinGuide();explainPin(id);if(selected===id){selectPin(null);return;}if(!selected){selectPin(id);$('connect-help').textContent=`Выбран ${displayPin(id)}. Теперь нажми на контакт назначения. Esc — отмена.`;return;}addWire(selected,id);selectPin(null);}
+const meter=mountMultimeter(board.closest('.workspace'),pins,
+  ()=>({sim,wires,pressed:parts.get('button').element.pressed,breadboard,busy,checking:testRunning}),
+  ()=>{selectPin(null);chooseWire(null);clearPinGuide();}
+);
+function pickPin(id){
+  if(testRunning||busy)return;
+  chooseWire(null);clearPinGuide();explainPin(id);
+  if(meter.probe(id))return;
+  if(selected===id){selectPin(null);return;}
+  if(!selected){
+    selectPin(id);
+    $('connect-help').textContent=`Выбран ${displayPin(id)}. Теперь нажми на контакт назначения. Esc — отмена.`;
+    return;
+  }
+  addWire(selected,id);selectPin(null);
+}
 function addWire(a,b){if(!pins.has(a)||!pins.has(b)||a===b||(!breadboard&&(a.startsWith('bb:')||b.startsWith('bb:'))))throw new Error('Выбери два разных доступных контакта');if(wires.some(w=>w.a===a&&w.b===b||w.a===b&&w.b===a)){feedback('Это соединение уже есть.');return;}stop();wires.push({a,b,color});renderWires();feedback(missions[mission]?.independent?'Соединения изменены.':inspectCircuit(wires,false,breadboard).reason);}
 function wireLabel(w){return `${displayPin(w.a)} — ${displayPin(w.b)}`;}
 function chooseWire(w,x=board.scrollLeft+20,y=board.scrollTop+20){
@@ -306,7 +427,7 @@ function chooseWire(w,x=board.scrollLeft+20,y=board.scrollTop+20){
   svg.querySelectorAll('.wire-group').forEach((group,i)=>{group.classList.toggle('is-selected',wires[i]===w);group.setAttribute('aria-pressed',String(wires[i]===w));});
 }
 function removeWire(w){
-  const index=wires.indexOf(w);if(index<0||testRunning||busy)return;
+  const index=wires.indexOf(w);if(index<0||testRunning||busy||meter.active)return;
   stop();wires.splice(index,1);chooseWire(null);renderWires();
   feedback(`Удалён провод ${wireLabel(w)}. ${missions[mission]?.independent?'':inspectCircuit(wires,false,breadboard).reason}`);
 }
@@ -323,12 +444,19 @@ function drawWires(){
     for(const [cls,stroke] of [['wire-visible',w.color],['wire-hit','transparent']]){
       const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('class',cls);path.setAttribute('d',d);path.setAttribute('stroke',stroke);group.append(path);
     }
-    group.onclick=event=>{if(testRunning||busy)return;event.stopPropagation();chooseWire(w,event.clientX-rect.x+12,event.clientY-rect.y+12);};
-    group.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();chooseWire(w);wireDelete.focus();}else if(event.key==='Delete'){event.preventDefault();removeWire(w);}};
+    group.onclick=event=>{if(testRunning||busy)return;event.stopPropagation();if(meter.probe(w.a))return;chooseWire(w,event.clientX-rect.x+12,event.clientY-rect.y+12);};
+    group.onkeydown=event=>{
+      if(event.key==='Enter'||event.key===' '){
+        event.preventDefault();
+        if(testRunning||busy||meter.probe(w.a))return;
+        chooseWire(w);wireDelete.focus();
+      }else if(event.key==='Delete'){event.preventDefault();removeWire(w);}
+    };
     svg.append(group);
   }
 }
 function renderWires(){
+  meter.close();
   if(!wires.includes(selectedWire))chooseWire(null);
   drawWires();$('wire-count').textContent=`Проводов: ${wires.length}`;$('wire-list').replaceChildren();
   wires.forEach(w=>{const li=make('li');const label=make('span',{textContent:wireLabel(w)});const remove=make('button',{textContent:'×',title:'Удалить провод'});remove.setAttribute('aria-label','Удалить '+wireLabel(w));remove.onclick=()=>removeWire(w);li.append(label,remove);$('wire-list').append(li);});
@@ -336,7 +464,7 @@ function renderWires(){
 }
 window.addEventListener('resize',refreshCanvas);
 new ResizeObserver(refreshCanvas).observe(stage);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){selectPin(null);chooseWire(null);}if(e.key==='Delete'&&selectedWire&&!e.target.closest('input,textarea,[contenteditable="true"],.cm-editor')){e.preventDefault();removeWire(selectedWire);}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.target.closest('dialog,.cm-editor')){selectPin(null);chooseWire(null);meter.close();}if(e.key==='Delete'&&selectedWire&&!e.target.closest('input,textarea,[contenteditable="true"],.cm-editor')){e.preventDefault();removeWire(selectedWire);}});
 $('undo').onclick=()=>{if(testRunning||busy)return;stop();wires.pop();renderWires();feedback(missions[mission]?.independent?'Соединения изменены.':inspectCircuit(wires,false,breadboard).reason);};
 $('reset').onclick=()=>{if(!window.confirm('Сбросить программу и провода текущего задания?'))return;loadMission(mission,{mode:workbenchMode,reset:true});};
 
@@ -350,12 +478,13 @@ function renderLesson(){
  document.querySelector('.workspace-head h2').textContent=free?'Собственное устройство':m.name;
  document.querySelector('.intro').textContent=observing?'Код исходного устройства. Запусти и посмотри, как ведёт себя световой индикатор.':free?'Экспериментируй с кодом, проводами и кнопкой.':'Собери устройство, попробуй новый приём и проверь результат.';
  document.querySelector('.goal p').textContent=observing?'Запусти программу, дождись двух серий и запиши наблюдение.':free?'Например, сделай мигание только при нажатой кнопке.':m.goal;
- $('check').textContent=observing?'Записать наблюдение':free?'Проверить цепь':completed.has(mission)?'✓ Пройдено · проверить ещё':'Проверить миссию';
+ $('check').textContent=observing?'Записать':'Проверить';
+ $('check').title=observing?'Записать наблюдение':transferring?'Проверить перенос на D12':free?'Проверить цепь':'Проверить миссию';
  $('steps').replaceChildren();
- if(transferring){$('lesson-content').innerHTML='<span class="step-counter">ПРОВЕРКА ПЕРЕНОСА / ДЕЛО 001</span><h3>Выход изменился. Принцип остался.</h3><p>Перенеси внешнюю цепь на <b>D12</b> и согласуй с ней программу. Сохрани резистор, полярность и паузы: по 500 мс свет и темнота.</p><p class="tip">D13 не должен питать внешний LED. Редактор и схема независимы: проверь, что меняешь в каждом из них. Можно сохранить черновик и вернуться позже.</p>';document.querySelector('.goal p').textContent='Внешний LED подключён к D12 и мигает с паузами 500 мс.';document.querySelector('.workspace-head h2').textContent='Тот же маяк на D12';document.querySelector('.lesson h1').textContent='Перенеси сигнал.';$('check').textContent='Проверить перенос на D12';}
- else if(observing){$('lesson-content').innerHTML='<span class="step-counter">ОСМОТР УСТРОЙСТВА</span><h3>Сколько импульсов?</h3><p>Запусти исходную программу справа. Смотри на светодиод: посчитай вспышки до длинной паузы.</p><p>Для замера нужны эти провода:</p>'+connectionMarkup(ledConnections)+'<p>Если цепь осталась с прошлого дела, пересобирать её не нужно.</p><p class="tip">Код пока только для чтения. Через несколько секунд нажми «Записать наблюдение». Мы измерим реальные переключения на твоей схеме.</p>'; }
+ if(transferring){$('lesson-content').innerHTML='<span class="step-counter">ПРОВЕРКА ПЕРЕНОСА / ДЕЛО 001</span><h3>Выход изменился. Принцип остался.</h3><p>Перенеси внешнюю цепь на <b>D12</b> и согласуй с ней программу. Сохрани резистор и полярность. Свет и пауза должны длиться по 500 мс.</p><p class="tip">Открой мультиметр. Оставь чёрный щуп на GND. Красным по очереди коснись D12 и D13. На каком выходе меняется напряжение?</p>';document.querySelector('.goal p').textContent='Внешний LED подключён к D12 и мигает с паузами 500 мс.';document.querySelector('.workspace-head h2').textContent='Тот же маяк на D12';document.querySelector('.lesson h1').textContent='Перенеси сигнал.';}
+ else if(observing){$('lesson-content').innerHTML='<span class="step-counter">ОСМОТР УСТРОЙСТВА</span><h3>Сколько импульсов?</h3><p>Запусти исходную программу справа. Смотри на светодиод: посчитай вспышки до длинной паузы.</p><p>Для замера нужны эти провода:</p>'+connectionMarkup(ledConnections)+'<p>Если цепь осталась с прошлого дела, пересобирать её не нужно.</p><p class="tip">Код пока только для чтения. Через несколько секунд нажми «Записать». Мы измерим реальные переключения на твоей схеме.</p>'; }
  else if(free){$('lesson-content').innerHTML='<h3>Мастерская открыта</h3><p>Можно менять программу целиком. Доступны выводы <code>D13</code>, <code>D12</code>, <code>D2</code>, <code>5V</code> и <code>GND</code>.</p><p>Попробуй перенести светодиод на D12 и исправить программу. Или создай функцию, которая мигает три раза.</p><p class="tip">Поддерживаемые компоненты: один светодиод, резистор 220 Ом и кнопка. Функции объявляй перед местом вызова.</p>';}
- else if(missions[mission]?.independent){$('lesson-content').innerHTML='<span class="step-counter">САМОСТОЯТЕЛЬНАЯ СБОРКА</span><h3>Собери алгоритм из готовых команд</h3><p>В режиме «Собрать блоками» не нужно печатать код. Добавь команды в схему и расставь их по порядку: вспышка, подготовка платы, чтение входов, условие и цикл.</p><p>Реши, что вызывает тревогу: перегрев <b>ИЛИ</b> нажатие кнопки. После каждой вспышки функция ждёт 150 мс, а после цикла нужна дополнительная пауза <b>1000 мс</b>. Между сериями получится 1150 мс.</p><p class="tip">Провода подключаешь сама. После сборки нажми «Запустить», затем «Проверить миссию». Вкладка C++ доступна, если хочешь писать самостоятельно.</p>';}
+ else if(missions[mission]?.independent){$('lesson-content').innerHTML='<span class="step-counter">САМОСТОЯТЕЛЬНАЯ СБОРКА</span><h3>Собери алгоритм из готовых команд</h3><p>В режиме «Собрать блоками» не нужно печатать код. Добавь команды в схему и расставь их по порядку: вспышка, подготовка платы, чтение входов, условие и цикл.</p><p>Реши, что вызывает тревогу: перегрев <b>ИЛИ</b> нажатие кнопки. После каждой вспышки функция ждёт 150 мс, а после цикла нужна дополнительная пауза <b>1000 мс</b>. Между сериями получится 1150 мс.</p><p class="tip">Провода подключаешь сама. После сборки нажми «Запустить», затем «Проверить». Вкладка C++ доступна, если хочешь писать самостоятельно.</p>';}
  else {m.steps.forEach((s,i)=>{const b=make('button',{className:'step'+(i<=step?' active':''),title:`Шаг ${i+1}: ${s[0]}`});b.setAttribute('aria-label',b.title);b.onclick=()=>{step=i;renderLesson();};$('steps').append(b);});const [title,body,tip]=m.steps[step];$('lesson-content').innerHTML=`<span class="step-counter">ШАГ ${step+1} ИЗ ${m.steps.length}</span><h3>${title}</h3><p>${body}</p><p class="tip">${tip}</p>`;}
  $('prev').disabled=step===0||free||observing||transferring;$('next').disabled=free;$('next').textContent=transferring?'Проверить перенос':observing?'Записать наблюдение':step===m.steps.length-1?'Проверить результат':'Дальше →';menu.value=String(mission);
  scaffoldButton.hidden=!(missions[mission]?.independent && workbenchMode!=='observe');
@@ -366,6 +495,7 @@ function loadMission(index,options={}){
  if(!Number.isInteger(index)||index<0||index>FREE)return;
  saveWorkshop();stop();restoringDraft=true;programBuilder?.destroy();programBuilder=null;showProgramMode('code');
  mission=index;workbenchMode=options.mode==='observe'&&index===3?'observe':options.mode==='transfer'&&index===0?'transfer':'repair';
+ resetTrace();
  const key=workbenchMode==='observe'?'3-observe':workbenchMode==='transfer'?'0-transfer':index;
  if(options.reset)delete drafts[key];
  if(missions[index]?.independent&&!drafts[key]?.independent)delete drafts[key];
@@ -390,17 +520,29 @@ function loadMission(index,options={}){
  window.dispatchEvent(new CustomEvent('nexora:mission-change',{detail:{mission:index,name:index<FREE?missions[index].name:'Свободная мастерская'}}));
 }
 $('prev').onclick=()=>{step=Math.max(0,step-1);renderLesson();};
-$('next').onclick=()=>{if(workbenchMode==='observe'||workbenchMode==='transfer'||step===missions[mission].steps.length-1)checkMission();else{step++;renderLesson();}};
+$('next').onclick=()=>{if(workbenchMode==='observe'||workbenchMode==='transfer'||step===missions[mission].steps.length-1)$('check').click();else{step++;renderLesson();}};
 
-function press(value){if(testRunning)return;const button=parts.get('button').element;button.pressed=value;document.querySelector('.press-button').classList.toggle('held',value);if(sim&&running)sim.setButton(value);}
-function stop(){programBuilder?.setDisabled(false);temperatureInput.disabled=false;runId++;running=false;busy=false;testRunning=false;cancelAnimationFrame(raf);if(cancelCompile){const cancel=cancelCompile;cancelCompile=null;cancel();}else if(compileWorker){compileWorker.terminate();compileWorker=null;}parts.get('uno').element.ledPower=false;parts.get('button').element.pressed=false;document.querySelector('.press-button').classList.remove('held');sim=null;setLight({led:false,led13:false});$('run').disabled=false;$('run').textContent='▶ Запустить';$('stop').disabled=true;$('runtime-status').textContent='Остановлено';$('check').disabled=false;menu.disabled=false;setCodeEditable(workbenchMode!=='observe');}
+function press(value){if(testRunning)return;const button=parts.get('button').element;button.pressed=value;document.querySelector('.press-button').classList.toggle('held',value);if(sim&&running)sim.setButton(value);recordInputs();}
+function stop(){
+  resetTrace();programBuilder?.setDisabled(false);temperatureInput.disabled=false;
+  runId++;running=false;busy=false;testRunning=false;cancelAnimationFrame(raf);
+  if(cancelCompile){const cancel=cancelCompile;cancelCompile=null;cancel();}
+  else if(compileWorker){compileWorker.terminate();compileWorker=null;}
+  parts.get('uno').element.ledPower=false;
+  parts.get('button').element.pressed=false;
+  document.querySelector('.press-button').classList.remove('held');
+  sim=null;meter.refresh();setLight({led:false,led13:false});
+  $('run').disabled=false;$('run').textContent='▶ Запустить';$('stop').disabled=true;
+  $('runtime-status').textContent='Остановлено';$('check').disabled=false;
+  menu.disabled=false;setCodeEditable(workbenchMode!=='observe');
+}
 function compileSource(source){return new Promise((resolve,reject)=>{const worker=new Worker(new URL('avr/worker.js',document.baseURI),{type:'module'});compileWorker=worker;const timeout=setTimeout(()=>{worker.terminate();if(compileWorker===worker)compileWorker=null;reject(new Error('Компилятор не ответил за 3 минуты. Обнови страницу и попробуй ещё раз.'));},180000);const cleanup=()=>{clearTimeout(timeout);worker.terminate();if(compileWorker===worker){compileWorker=null;cancelCompile=null;}};cancelCompile=()=>{cleanup();reject(new Error('Компиляция остановлена'));};worker.onmessage=e=>{cleanup();e.data.ok?resolve(e.data.result):reject(new Error(e.data.error?.message||'Не удалось скомпилировать программу'));};worker.onerror=e=>{cleanup();reject(new Error(e.message||'Не удалось загрузить компилятор'));};worker.postMessage({source:'#include <Arduino.h>\n#line 1 "sketch.ino"\n'+source,sensors:[],assetsBase:new URL('avr/',document.baseURI).href});});}
 async function run(){
  stop();
  const blockIssue=programBuilder?.problem();if(blockIssue){feedback(blockIssue,'error');log(blockIssue);return;}
  const id=runId,source=currentCode();compileDiags=[];showCodeDiagnostics(analyzeSketch(source));
  const circuit=inspectCircuit(wires,false,breadboard);
- busy=true;programBuilder?.setDisabled(true);$('run').disabled=true;$('run').textContent='Собираю программу…';$('stop').disabled=false;$('check').disabled=true;$('runtime-status').textContent='Компиляция';
+ busy=true;meter.refresh();programBuilder?.setDisabled(true);$('run').disabled=true;$('run').textContent='Сборка…';$('stop').disabled=false;$('check').disabled=true;$('runtime-status').textContent='Компиляция';
  feedback('Собираю программу. После компиляции плата запустится автоматически.');
  log('Компиляция Arduino C++…\nПри первом запуске загружаются инструменты (~18 МБ и файлы Arduino).');
  try{
@@ -408,14 +550,29 @@ async function run(){
    if(id!==runId)return;if(!result.fitsTarget)throw new Error('Программа не помещается в память Arduino Uno.');lastHex=result.hex;lastSource=source;
    busy=false;programBuilder?.setDisabled(false);serialText='';let faultMessage=null;
    sim=new Emulator(result.hex,wires.map(w=>({...w})),{breadboard,temperature,onChange:setLight,onSerial:char=>{serialText=(serialText+char).slice(-3000);},onFault:message=>{faultMessage=message;}});
-   running=true;$('run').textContent='▶ Выполняется';$('run').disabled=true;$('check').disabled=false;$('runtime-status').textContent='Программа работает';parts.get('uno').element.ledPower=true;
-   log('Программа скомпилирована.\nВыполняется на виртуальном ATmega328P.');feedback(missions[mission]?.independent?(circuit.led?'Программа запущена. Проверь поведение устройства.':'Программа запущена. Светодиод не образует рабочую цепь.'):circuit.reason,circuit.led?'success':'');window.dispatchEvent(new CustomEvent('nexora:program-run',{detail:{mission,hasCircuit:Boolean(circuit.led)}}));
+   running=true;$('run').textContent='▶ Работает';$('run').disabled=true;$('check').disabled=false;$('runtime-status').textContent='Программа работает';parts.get('uno').element.ledPower=true;
+   recordInputs();
+   log('Программа скомпилирована.\nВыполняется на виртуальном ATmega328P.');feedback(missions[mission]?.independent?(circuit.led?'Программа запущена. Проверь поведение устройства.':'Программа запущена. Светодиод не образует рабочую цепь.'):circuit.led&&!circuit.error?'Программа запущена. Наблюдай за сигналом на '+pinName(circuit.led.source)+'.':circuit.reason,circuit.led&&!circuit.error?'':'error');window.dispatchEvent(new CustomEvent('nexora:program-run',{detail:{mission,hasCircuit:Boolean(circuit.led)}}));
    let previous=performance.now();
-   function frame(now){if(!running||id!==runId)return;const elapsed=Math.min(30,Math.max(1,now-previous));previous=now;sim.advance(Math.round(16000*elapsed));if(faultMessage){stop();feedback(faultMessage,'error');log(faultMessage);return;}$('sim-time').textContent=(sim.cpu.cycles/16000000).toFixed(2)+' с';if(serialText)log(serialText);raf=requestAnimationFrame(frame);}
+   function frame(now){
+     if(!running||id!==runId)return;
+     const elapsed=Math.min(30,Math.max(1,now-previous));previous=now;
+     sim.advance(Math.round(16000*elapsed));
+     if(faultMessage){stop();feedback(faultMessage,'error');log(faultMessage);return;}
+     const seconds=sim.cpu.cycles/16000000;
+     $('sim-time').textContent=seconds.toFixed(2)+' с';
+     updateTrace(seconds);
+     if(serialText)log(serialText);
+     raf=requestAnimationFrame(frame);
+   }
    raf=requestAnimationFrame(frame);
  }catch(e){if(id!==runId)return;stop();const compilerMessage=e.message.replaceAll('/build/HorangFirmware.cpp','sketch.ino');compileDiags=compilerDiagnostics(source,compilerMessage);showCodeDiagnostics([...analyzeSketch(source),...compileDiags]);feedback('Программа пока не запускается. Посмотри подсказку у нужной строки.','error');log(compilerMessage);}
 }
-$('run').onclick=run;$('stop').onclick=()=>{stop();feedback('Программа остановлена. Можно изменить схему или код.');};
+$('run').onclick=run;
+$('stop').onclick=()=>{
+  stop();
+  if(!diagnosis)feedback('Программа остановлена. Можно изменить схему или код.');
+};
  $('check-code').onclick=()=>showCodeDiagnostics([...analyzeSketch(currentCode()),...compileDiags]);
 
 async function checkMission(){
@@ -426,10 +583,8 @@ async function checkMission(){
  if(!circuit.led||circuit.error){feedback(missions[mission]?.independent?'Проверка схемы не пройдена: проверь замкнутость цепи, полярность и наличие резистора.':circuit.reason,'error');return;}
  if(!running||!sim){feedback('Сначала запусти программу и дай устройству поработать.');return;}
  if(mission<2){
-   if(workbenchMode==='transfer'&&circuit.led.source!=='uno:12'){feedback('Маяк пока использует другой вывод. Для этой проверки внешний LED должен получать сигнал от D12.','error');return;}
-   const changes=sim.transitions;if(changes.length<5){feedback('Пока недостаточно переключений. Подожди несколько миганий и проверь снова.');return;}
-   const intervals=changes.slice(-5).slice(1).map((x,i)=>x.time-changes.slice(-5)[i].time),target=mission===0?.5:.25;
-   if(!intervals.every(t=>Math.abs(t-target)<.025)){feedback(`Светодиод переключается, но ритм отличается от задания. Каждое состояние должно длиться ${target*1000} мс. Проверь delay().`,'error');return;}
+   const result=readBlink(circuit.led.source,sim.cpu.cycles/16000000);
+   if(result.kind!=='ready'){showSignal(result);return;}
    if(mission===1&&(!/\bint\s+pauseMs\s*=/.test(currentCode())||(currentCode().match(/delay\s*\(\s*pauseMs\s*\)/g)||[]).length<2)){feedback('Ритм правильный. В этой миссии также создай переменную int pauseMs и используй её для обеих пауз.');return;}
    if(workbenchMode==='transfer'){saveWorkshop();feedback('Перенос пройден: реальные переключения внешнего LED на D12 по 500 мс.','success');window.dispatchEvent(new CustomEvent('nexora:transfer-complete'));return;}
    complete();return;
@@ -443,6 +598,7 @@ async function checkMission(){
    if(mission===8&&(!/\b(?:int|long|float|unsigned\s+int)\s+\w+\s*\[/.test(source)||! /\b(?:for|while)\s*\(/.test(source)||! /\b(?:void|bool|int|float|long)\s+(?!setup\b|loop\b)\w+\s*\([^;{}]*\)\s*\{/.test(source))){feedback('В решении должны быть массив, цикл и собственная функция. Названия выбираешь ты.','error');return;}
    const hex=lastHex,snapshot=wires.map(w=>({...w})),checkingMission=mission;
    stop();const id=runId;testRunning=true;programBuilder?.setDisabled(true);chooseWire(null);setCodeEditable(false);temperatureInput.disabled=true;menu.disabled=true;
+   meter.refresh();
    $('check').disabled=true;$('run').disabled=true;$('stop').disabled=false;$('runtime-status').textContent='Испытываю устройство';
    // Yield between CPU slices so Stop, drawing and progress remain responsive.
    const advance=async(test,cycles)=>{
@@ -491,6 +647,10 @@ async function checkMission(){
  }
 
  if(mission>2){
+   if(sim.transitions.length<2&&sim.cpu.cycles>=3*16000000){
+     const result=readBlink(circuit.led.source,sim.cpu.cycles/16000000);
+     if(result.kind==='error'){showSignal(result);return;}
+   }
    const source=currentCode().replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
    if(mission===3){
      const result=analyzeSiren(sim.transitions);
@@ -513,7 +673,8 @@ async function checkMission(){
  }
 
  // Re-run the student's actual firmware against their actual netlist.
- const hex=lastHex,snapshot=wires.map(w=>({...w}));stop();const id=runId;testRunning=true;$('check').disabled=true;setCodeEditable(false);menu.disabled=true;$('runtime-status').textContent='Проверяю кнопку';
+ const hex=lastHex,snapshot=wires.map(w=>({...w}));stop();const id=runId;testRunning=true;$('check').disabled=true;$('run').disabled=true;$('stop').disabled=false;setCodeEditable(false);menu.disabled=true;$('runtime-status').textContent='Проверяю кнопку';
+ meter.refresh();
  let fault=null;const test=new Emulator(hex,snapshot,{breadboard,onChange:setLight,onFault:m=>fault=m});
  const results=[];
  for(const held of [false,true,false,true,false]){

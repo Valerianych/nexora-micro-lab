@@ -60,9 +60,14 @@ export function inspectSensor(wires,breadboard=false){
   return {connected:connected&&!short,reason:short?'Выход датчика замкнут на питание или землю. Подключи Датчик OUT только к Arduino A0.':!connected?'Подключи Датчик VCC → Arduino 5V, Датчик GND → Arduino GND, Датчик OUT → Arduino A0.':'Датчик подключён к A0.'};
 }
 
+export const tmp36Voltage=temperature=>0.5+temperature*0.01;
+
 export class Emulator {
   constructor(hex,wires,{breadboard=false,temperature=25,onChange=()=>{},onSerial=()=>{},onFault=()=>{}}={}){
     this.cpu=new CPU(readHex(hex));this.wires=wires;this.breadboard=breadboard;this.pressed=false;this.led=false;this.transitions=[];this.fault=null;this.onChange=onChange;this.onFault=onFault;this.ready=false;
+    // Only transitions between actively driven levels count as output pulses.
+    // Initialisation, floating inputs and pull-ups must not identify a wrong pin.
+    this.outputs=Array.from({length:14},()=>({level:null,edges:0,lastEdge:0}));
     this.ports={B:new AVRIOPort(this.cpu,portBConfig),C:new AVRIOPort(this.cpu,portCConfig),D:new AVRIOPort(this.cpu,portDConfig)};
     this.adc=new AVRADC(this.cpu,adcConfig);this.temperature=temperature;this.setTemperature(temperature);
     this.timers=[timer0Config,timer1Config,timer2Config].map(config=>new AVRTimer(this.cpu,config));
@@ -76,9 +81,22 @@ export class Emulator {
     if(!this.ready||this.updating||this.fault)return;
     this.updating=true;
     const circuit=inspectCircuit(this.wires,this.pressed,this.breadboard),n=circuit.n;
+    this.circuit=circuit;
     const levels=new Map();const drive=(node,value)=>{const root=n.root(node); if(levels.has(root)&&levels.get(root)!==value)this.fault='В одной цепи встретились противоположные уровни. Проверь соединения выходов с 5V, GND и кнопкой.'; levels.set(root,value);};
     drive('uno:GND.1',false);drive('uno:5V',true);
-    for(let i=0;i<14;i++){const s=this.state(i); if(s===PinState.Low||s===PinState.High)drive(`uno:${i}`,s===PinState.High);}
+    for(let i=0;i<14;i++){
+      const state=this.state(i),output=this.outputs[i];
+      if(state!==PinState.Low&&state!==PinState.High){
+        output.level=null;output.edges=0;continue;
+      }
+      const level=state===PinState.High;
+      if(output.level!==null&&output.level!==level){
+        output.edges++;
+        output.lastEdge=this.cpu.cycles/16000000;
+      }
+      output.level=level;
+      drive(`uno:${i}`,level);
+    }
     for(let i=0;i<14;i++){const [p,b]=this.portPin(i),s=this.state(i); if(s===PinState.Input||s===PinState.InputPullUp)p.setPin(b,levels.get(n.root(`uno:${i}`))??s===PinState.InputPullUp);}
     let value=false;
     if(circuit.led&&!this.fault){const source=circuit.led.source;value=source==='uno:5V'||this.state(Number(source.split(':')[1]))===PinState.High;}
@@ -88,7 +106,7 @@ export class Emulator {
   }
   setTemperature(value){
     this.temperature=Math.max(0,Math.min(80,Number(value)||0));
-    this.adc.channelValues[0]=inspectSensor(this.wires,this.breadboard).connected ? 0.5+this.temperature*0.01 : 0;
+    this.adc.channelValues[0]=inspectSensor(this.wires,this.breadboard).connected ? tmp36Voltage(this.temperature) : 0;
   }
   setButton(value){this.pressed=value;this.update();}
   advance(cycles){const end=this.cpu.cycles+cycles;while(this.cpu.cycles<end&&!this.fault){avrInstruction(this.cpu);this.cpu.tick();}return this.cpu.cycles;}

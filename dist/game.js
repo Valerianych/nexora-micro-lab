@@ -732,7 +732,7 @@ function renderWorkshop() {
     renderStoryBeat({room:'workshop',location:'МАСТЕРСКАЯ · 09:04',status:'НОВОЕ УСЛОВИЕ',frame:'restored',kicker:'ЭПИЗОД 01 / ПРОВЕРЬ ПОНИМАНИЕ',title:'Другой контакт. Тот же маяк.',text:'Для следующего устройства нужен D12. Перенеси цепь на этот выход и исправь связь кода с платой. Свет и темнота должны остаться по 500 мс.',actionLabel:'Испытать маяк на D12 →',action:()=>openWorkbench(0,{mode:'transfer'}),voice:'«Схема уже работает. Теперь проверь, какие два места связывают программу с физическим выводом. Готовую схему повторять не придётся».'});return;
   }
   if (state.completed.has(0)) {
-    renderStoryBeat({ room: 'workshop', location: 'МАСТЕРСКАЯ · 09:02', status: 'ЦЕПЬ ВОССТАНОВЛЕНА', frame: 'restored', kicker: 'ЭПИЗОД 01 / РЕЗУЛЬТАТ', title: 'Первый свет. Получилось!', text: 'Светодиод оживает. Сигнал снова проходит через резистор и возвращается к плате.', actionLabel: 'Идти в серверную →', action: () => enterRoom('server'), voice: '«Цепь работает. Теперь проверим, каким ритмом маяк отправляет пакеты».' });
+    renderStoryBeat({ room: 'workshop', location: 'МАСТЕРСКАЯ · 09:05', status: 'ЦЕПЬ ВОССТАНОВЛЕНА', frame: 'restored', kicker: 'ЭПИЗОД 01 / РЕЗУЛЬТАТ', title: 'Первый свет. Получилось!', text: 'Маяк на D12 снова работает. Светодиод горит полсекунды и столько же остаётся погашенным.', extra: '<section class="transfer-review" aria-label="Самопроверка после ремонта"></section>', onReady: () => studyTools.offerReview('001', document.querySelector('.transfer-review')), actionLabel: 'Идти в серверную →', action: () => enterRoom('server'), voice: '«Цепь работает. Теперь проверим, каким ритмом маяк отправляет пакеты».' });
     return;
   }
   if (state.tookResistor) {
@@ -1179,13 +1179,6 @@ window.addEventListener('nexora:signal-observed', event => {
   appendJournal('10:06 / Наблюдение', 'На подключённой схеме измерены две одинаковые серии: 2 вспышки по 200 мс. Между сериями 1200 мс. Протокол требует 3 вспышки.');
   setCaseTwoStage(2);
   saveGame();
-});
-
-window.addEventListener('nexora:program-run', (event) => {
-  if (!event.detail?.hasCircuit) {
-    const feedback = document.getElementById('feedback');
-    if (feedback) { feedback.textContent = 'Программа запущена, но цепь пока не замкнута. Проверь провода на столе.'; feedback.className = 'feedback error'; }
-  }
 });
 
 renderStats();

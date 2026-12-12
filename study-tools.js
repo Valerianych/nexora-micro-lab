@@ -80,10 +80,10 @@ export function createStudyTools({catalog,getGame,flushGame}) {
     }catch(error){status(error.message||'Не удалось выполнить действие. Попробуй ещё раз.',true);}
   });
 
-  function openReview(id,callback=null) {
+  function openReview(id,callback=null,returnLabel='Закрыть дело и продолжить →') {
     const task=reflections[id],item=catalog.find(item=>item.id===id);if(!task||!item)return;
     reviewId=id;onReviewed=callback;const r=record(id);
-    review.innerHTML=`<div class="study-heading"><div><span class="eyebrow">ДЕЛО ${id} / НОВЫЕ УСЛОВИЯ</span><h2 id="reflection-title">Проверь понимание</h2></div><button type="button" data-review-close aria-label="Закрыть самопроверку">×</button></div><p class="study-lead">${callback?'Устройство уже испытано. Теперь примени тот же принцип к другой ситуации.':'Примени принцип из этого дела к новым условиям. Самопроверка сохраняется отдельно от испытаний устройства.'}</p><form id="reflection-form"><label class="reflection-question" for="reflection-answer">${e(task.question)}</label><input id="reflection-answer" name="answer" type="text" inputmode="decimal" maxlength="30" autocomplete="off" required value="${e(r.reflection.passed?r.reflection.answer:'')}" placeholder="Твой числовой ответ"><fieldset class="reflection-reasons"><legend>Почему?</legend>${task.choices.map((choice,i)=>`<label><input type="radio" name="reason" value="${i}" required ${r.reflection.passed&&r.reflection.reason===i?'checked':''}><span>${e(choice)}</span></label>`).join('')}</fieldset><details class="learning-hint" data-case-id="${id}"><summary>Нужна подсказка</summary><p>${e(task.hint)}</p></details><button type="submit" class="accent">Проверить ответ</button><div id="reflection-feedback" class="reflection-feedback" role="status" aria-live="polite">${r.reflection.passed?'✓ Эта самопроверка уже пройдена. Можно решить её ещё раз.':''}</div><label class="reflection-note">Объясни решение своими словами <small>Необязательно · попадёт в отчёт преподавателю</small><textarea id="reflection-explanation" maxlength="1200" rows="3" placeholder="Что изменилось в новых условиях и почему решение работает?">${e(r.explanation)}</textarea></label><button type="button" data-review-continue class="accent" ${r.reflection.passed?'':'hidden'}>${callback?'Закрыть дело и продолжить →':'Вернуться к прогрессу →'}</button></form>`;
+    review.innerHTML=`<div class="study-heading"><div><span class="eyebrow">ДЕЛО ${id} / НОВЫЕ УСЛОВИЯ</span><h2 id="reflection-title">Проверь понимание</h2></div><button type="button" data-review-close aria-label="Закрыть самопроверку">×</button></div><p class="study-lead">${callback?'Устройство уже испытано. Теперь примени тот же принцип к другой ситуации.':'Примени принцип из этого дела к новым условиям. Самопроверка сохраняется отдельно от испытаний устройства.'}</p><form id="reflection-form"><label class="reflection-question" for="reflection-answer">${e(task.question)}</label><input id="reflection-answer" name="answer" type="text" inputmode="decimal" maxlength="30" autocomplete="off" required value="${e(r.reflection.passed?r.reflection.answer:'')}" placeholder="Твой числовой ответ"><fieldset class="reflection-reasons"><legend>Почему?</legend>${task.choices.map((choice,i)=>`<label><input type="radio" name="reason" value="${i}" required ${r.reflection.passed&&r.reflection.reason===i?'checked':''}><span>${e(choice)}</span></label>`).join('')}</fieldset><details class="learning-hint" data-case-id="${id}"><summary>Нужна подсказка</summary><p>${e(task.hint)}</p></details><button type="submit" class="accent">Проверить ответ</button><div id="reflection-feedback" class="reflection-feedback" role="status" aria-live="polite">${r.reflection.passed?'✓ Эта самопроверка уже пройдена. Можно решить её ещё раз.':''}</div><label class="reflection-note">Объясни решение своими словами <small>Необязательно · попадёт в отчёт преподавателю</small><textarea id="reflection-explanation" maxlength="1200" rows="3" placeholder="Что изменилось в новых условиях и почему решение работает?">${e(r.explanation)}</textarea></label><button type="button" data-review-continue class="accent" ${r.reflection.passed?'':'hidden'}>${callback?e(returnLabel):'Вернуться к прогрессу →'}</button></form>`;
     if(!review.open)review.showModal();review.querySelector('#reflection-answer').focus();
   }
   review.addEventListener('input',event=>{if(event.target.id==='reflection-explanation'){record(reviewId).explanation=event.target.value.slice(0,1200);persist();}});
@@ -127,6 +127,22 @@ export function createStudyTools({catalog,getGame,flushGame}) {
   window.addEventListener('pagehide',()=>{tick();persist();});
   player();
   return {
+    offerReview(id,container) {
+      if(!container||!reflections[id])return;
+      const refresh=()=>{
+        if(!container.isConnected)return;
+        if(study.cases[id]?.reflection.passed){
+          container.innerHTML='<strong>✓ Самопроверка пройдена</strong><span>Ответ сохранён в учебном прогрессе.</span>';
+          return;
+        }
+        container.innerHTML='<strong>'+e(reflections[id].question)+'</strong><button type="button" class="accent">Ответить</button><span>Можно ответить позже в разделе «Учебный прогресс».</span>';
+        container.querySelector('button').addEventListener('click',()=>{
+          review.addEventListener('close',refresh,{once:true});
+          openReview(id,()=>document.querySelector('[data-story-action]')?.focus(),'Вернуться в мастерскую →');
+        });
+      };
+      refresh();
+    },
     beforeClose(id,callback){if(study.cases[id]?.reflection.passed||(getGame().completedCases||[]).includes(id))return true;openReview(id,callback);return false;},
     switchCase(){tick();lastTick=Date.now();},
     resetCase(id){delete study.cases[id];persist();},

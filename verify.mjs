@@ -4,6 +4,7 @@ import { buildFirmware } from '@horang-corp/avr-gcc-wasm';
 import { Emulator, inspectCircuit, inspectSensor } from './engine.js';
 import { missions } from './lessons.js';
 import {analyzeSiren} from './case-two.js';
+import {probeVoltage} from './measurements.js';
 
 // Exercise the production compiler and emulator without starting a browser/server.
 const fetchOriginal=globalThis.fetch;
@@ -27,9 +28,15 @@ for(let i=0;i<6;i++){
   const output=await buildFirmware({source:'#include <Arduino.h>\n'+source});assert.ok(output.fitsTarget);built.push(output.hex);
   const circuit=i===2?[...wires,{a:'uno:2',b:'button:1.l'},{a:'button:2.l',b:'uno:GND.2'}]:wires;
   const emu=new Emulator(output.hex,circuit);
-  if(i===2){for(const pressed of [false,true,false,true,false]){emu.setButton(pressed);emu.advance(2000000);assert.equal(emu.led,pressed);}}
+  if(i===2){
+    for(const pressed of [false,true,false,true,false]){
+      emu.setButton(pressed);emu.advance(2000000);
+      assert.equal(emu.led,pressed);
+      assert.equal(probeVoltage(emu,'uno:2','uno:GND.2'),pressed?0:5);
+    }
+  }
   else{
-    const pattern=i===0?[.5,.5]:i===1?[.25,.25]:missions[i].pattern;
+    const pattern=missions[i].pattern;
     emu.advance(Math.ceil((pattern.reduce((a,b)=>a+b,0)*2+.1)*16000000));
     const intervals=emu.transitions.slice(1).map((v,j)=>v.time-emu.transitions[j].time);
     assert.ok(intervals.length>=pattern.length*2-1,`enough transitions for ${i}`);
@@ -38,6 +45,20 @@ for(let i=0;i<6;i++){
   assert.equal(emu.fault,null);console.log(`PASS mission ${i+1}: ${missions[i].name}`);
 }
 const noWire=new Emulator(built[0],wires.slice(0,2));noWire.advance(9000000);assert.equal(noWire.led,false);
+for(const circuit of [wires,cathodeResistor,bb]){
+  const emu=new Emulator(built[0],circuit,{breadboard:circuit===bb});
+  emu.advance(1000000);
+  assert.equal(probeVoltage(emu,'uno:13','uno:GND.2'),5);
+  assert.equal(probeVoltage(emu,'led:A','led:C'),2);
+  assert.equal(Math.abs(probeVoltage(emu,'r:1','r:2')),3);
+  assert.equal(probeVoltage(emu,'uno:12','uno:GND.2'),null);
+  if(circuit===bb)assert.equal(probeVoltage(emu,'bb:c1','uno:GND.2'),5);
+  emu.advance(8000000);
+  assert.equal(probeVoltage(emu,'uno:13','uno:GND.2'),0);
+  assert.equal(probeVoltage(emu,'led:A','led:C'),0);
+  assert.equal(probeVoltage(emu,'r:1','r:2'),0);
+}
+console.log('PASS live voltage on Arduino, LED, resistor on either side, breadboard and pull-up.');
 // The new case observes a real defect, and only accepts two measured correct series.
 const faultyFirmware=await buildFirmware({source:'#include <Arduino.h>\n'+missions[3].code});
 const faultySiren=new Emulator(faultyFirmware.hex,wires);faultySiren.advance(4*16000000);
@@ -66,6 +87,7 @@ const coolingFirmware=await buildFirmware({source:'#include <Arduino.h>\n'+cooli
 for(const [temperature,expected] of [[25,false],[34,false],[35,true],[40,true]]){
   const emu=new Emulator(coolingFirmware.hex,sensorWires,{temperature});
   emu.advance(2000000);
+  assert.equal(probeVoltage(emu,'uno:A0','uno:GND.2'),emu.adc.channelValues[0]);
   assert.equal(emu.led,expected,`TMP36 at ${temperature} °C`);
 }
 console.log('PASS mission 7: TMP36 threshold reacts at 35 °C and turns off below it.');
@@ -79,5 +101,8 @@ for(const [temperature,pressed,alarm] of [[25,false,false],[40,false,true],[25,t
 }
 console.log('PASS mission 8: OR protocol triggers independently from temperature and button.');
 const html=await fs.readFile('dist/index.html','utf8');
-for(const file of [...html.matchAll(/(?:src|href)="([^"#]+)"/g)].map(m=>m[1]).filter(s=>!s.startsWith('data:')&&!s.startsWith('http')&&s!=='./'))await fs.access('dist/'+file);
+for(const [,link] of html.matchAll(/(?:src|href)="([^"]+)"/g)){
+  const asset=new URL(link,new URL('./dist/index.html',import.meta.url));
+  if(asset.protocol==='file:')await fs.access(asset);
+}
 console.log('PASS local HTML asset references. Browser and WebMCP context validation were not run.');

@@ -1,0 +1,209 @@
+/* Keep the controls, the measured signal and the verdict in the same viewport. */
+body.workbench-open #site-header{min-height:54px;padding-block:8px}
+#sim-main,#esp-workbench{--bench-offset:106px;--bench-green:#c8f36b}
+#sim-main{grid-template-rows:auto auto 1fr;align-content:start}
+#sim-main .sim-backbar{padding:9px 18px;gap:14px}
+#sim-main .sim-backbar button{font-size:13px;padding:8px 11px}
+.bench-bar{
+  position:sticky;top:0;z-index:16;grid-column:1/-1;
+  display:grid;grid-template-columns:max-content minmax(0,1fr) clamp(286px,26vw,450px);
+  grid-template-areas:"actions result signal" "runtime result signal";
+  align-items:center;gap:6px clamp(14px,1.6vw,28px);padding:11px 18px;
+  color:#f0f5fa;background:#122033;border-block:1px solid #36485e;
+  box-shadow:0 6px 12px #0817231c;
+}
+#esp-workbench .bench-bar{grid-template-columns:max-content minmax(0,1fr);grid-template-areas:"actions result" "runtime result";margin:0 auto 16px;max-width:2300px;border-radius:10px}
+#esp-workbench .esp-backbar{margin-bottom:12px}
+.bench-actions{grid-area:actions;display:flex;align-items:stretch;gap:7px}
+:is(#sim-main,#esp-workbench) .bench-actions button{
+  margin:0;min-height:38px;white-space:nowrap;line-height:1.2;font-size:14px;
+  font-weight:600;background:#273a50;color:#f5f9fd;border:1px solid #59718c;
+  border-radius:8px;padding:8px 14px;
+}
+:is(#sim-main,#esp-workbench) .bench-actions button:hover:not(:disabled){background:#38536c}
+:is(#sim-main,#esp-workbench) .bench-actions .accent{color:#172b12;background:var(--bench-green);border-color:var(--bench-green)}
+:is(#sim-main,#esp-workbench) .bench-actions .accent:hover:not(:disabled){background:#b9e65a}
+:is(#sim-main,#esp-workbench) .bench-actions button:last-child{background:#e8eff7;color:#15283e;border-color:#c5d6e7}
+:is(#sim-main,#esp-workbench) .bench-actions button:last-child:hover:not(:disabled){background:#c9e2f6}
+:is(#sim-main,#esp-workbench) .bench-bar .bench-actions button:disabled{background:#233449;color:#bbcadc;opacity:1;border-color:#40536a}
+.bench-runtime{grid-area:runtime;display:flex;justify-content:space-between;align-items:center;color:#c1d0e0;font-size:12px;font-variant-numeric:tabular-nums;padding-inline:2px}
+.bench-runtime span:last-child{font-family:Consolas,monospace}
+.bench-result{grid-area:result;min-width:0;max-height:min(28vh,162px);overflow:auto;border-left:1px solid #40536a;padding:3px 0 3px 18px;overflow-wrap:anywhere;scrollbar-color:#667e94 transparent}
+#sim-main .bench-result .feedback,#esp-workbench .bench-result .esp-message{
+  margin:0;padding:0;border:0;border-radius:0;background:none;color:#e5edf6;white-space:pre-line;
+  font:500 14px/1.45 Arial,sans-serif;max-height:none;overflow:visible;
+}
+#sim-main .bench-result .feedback.error,#esp-workbench .bench-result .esp-message.error{color:#ffcf94}
+#sim-main .bench-result .feedback.success,#esp-workbench .bench-result .esp-message.success{color:var(--bench-green)}
+.bench-result:has(.error){border-color:#ffb75a}
+.bench-result:has(.success){border-color:var(--bench-green)}
+#signal-hint{margin:5px 0 0;padding:0;background:transparent;color:#eaf1f8;border:0}
+#signal-hint summary{color:#daeeff;font:600 13px/1.5 Arial,sans-serif;cursor:pointer;width:fit-content}
+#signal-hint summary:hover{text-decoration:underline}
+#signal-hint p{margin:5px 0 0;font:14px/1.45 Arial,sans-serif;color:#f2f6ff}
+#sim-main .pin.signal-pin{background:#2b7adb;box-shadow:0 0 0 4px #2970bd,0 0 0 8px #c9e6ff}
+#sim-main .pin.signal-pin .pin-label{background:#174d92;color:white;border-radius:4px}
+#sim-main .pin[data-pin="uno:13"] .pin-label{left:auto;right:100%;transform:none}
+#sim-main .cm-signal-reference{background:#655128;outline:1px solid #ffd589;border-radius:3px}
+#sim-main .cm-signal-reference,#sim-main .cm-signal-reference *{color:#fff3c9}
+#signal-monitor{grid-area:signal;min-width:0;align-self:center;--trace-inset:86px}
+.signal-caption,.signal-scale{display:flex;align-items:center;justify-content:space-between;gap:7px;font:12px/1.15 Consolas,monospace;color:#dce7f3}
+.signal-caption b{color:#f5f9ff}
+.signal-scale{color:#b1c6d9;font-size:11px;margin-left:var(--trace-inset);white-space:nowrap;gap:0}
+.signal-row{display:grid;grid-template-columns:var(--trace-inset) minmax(0,1fr);align-items:center;color:var(--bench-green);font:600 12px/1.2 Arial,sans-serif}
+.signal-row[hidden]{display:none}
+#signal-target{color:#8fceff}
+#signal-monitor svg{display:block;width:100%;height:21px;margin:3px 0;overflow:hidden}
+#signal-monitor path{fill:none;stroke-width:1;stroke:#3e526a;vector-effect:non-scaling-stroke}
+#signal-monitor :is(#signal-line,#signal-expected){stroke-width:2.2;stroke:currentColor;stroke-linejoin:round}
+.bench-jump{display:none;grid-area:jump}
+:is(#sim-main,#esp-workbench) :is(.lesson,.workspace,.code-panel,.esp-circuit,.esp-task,.esp-code-panel,button,summary,input,.cm-editor,.part-title,.board,#esp-board){scroll-margin-top:var(--bench-offset)}
+:is(#sim-main,#esp-workbench) .bench-bar button{scroll-margin:0}
+:is(#sim-main,#esp-workbench) .bench-bar :focus-visible{outline:3px solid #8fc9ff;outline-offset:2px}
+#sim-main .connections{color:#eff5fb;border-top:1px solid #405269;padding:12px 0;margin-top:12px}
+#sim-main .connections summary{font-size:14px;cursor:pointer}
+#sim-main #wire-count{margin-left:10px;font-weight:400}
+#sim-main .workspace>.board-hint{display:none}
+#sim-main .pin-help{margin:10px 0 0;min-height:0}
+#sim-main .code-panel>details{margin-top:16px}
+#sim-main .code-intro{color:#526376}
+#sim-main .workspace-head{gap:7px 12px;margin-bottom:12px}
+#sim-main .workspace-head .led-readout{font-weight:600}
+#sim-main #meter-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#1f3954;color:#d0ebff;border-color:#6596bc;white-space:nowrap;font-size:13px;font-weight:600;padding:7px 11px}
+#sim-main #meter-toggle:hover{background:#2b5175}
+#sim-main #meter-toggle[aria-expanded=true]{background:#c9e6ff;color:#122940;border-color:#c9e6ff}
+#sim-main .measuring .toolbar>:not(.sensor-control),#sim-main .measuring .toolbar:not(:has(.sensor-control:not([hidden]))),#sim-main .measuring .connections{display:none}
+#multimeter:not([hidden]){
+  display:grid;grid-template-columns:auto minmax(180px,1fr) minmax(260px,1.55fr);
+  grid-template-areas:"modes reading probes" "modes reading tip";
+  align-items:center;gap:4px 14px;padding:8px 12px;margin-bottom:10px;
+  background:#243850;color:#ecf6ff;border:1px solid #536e88;border-radius:10px;
+}
+.meter-display{grid-area:reading;text-align:center;align-self:stretch;display:flex;flex-direction:column;justify-content:center;background:#0b1928;box-shadow:inset 0 0 0 1px #0e2239;border-radius:6px;padding:4px 5px}
+#meter-value{font:700 25px/1.12 Consolas,monospace;color:#d0f787}
+#meter-range{font:12px/1.5 Arial,sans-serif;color:#d6e4ef;font-variant-numeric:tabular-nums}
+.meter-modes{grid-area:modes;display:flex;gap:4px}
+.meter-probes{grid-area:probes;display:grid;grid-template-columns:1fr 32px 1fr;gap:4px}
+#multimeter button{display:inline-flex;justify-content:center;align-items:center;gap:6px;min-height:34px;font-size:13px;line-height:1.1;border-radius:6px;background:#374e69;border-color:#637e9a;color:#ecf6ff;padding:6px 7px}
+#multimeter button:hover:not(:disabled){background:#486784}
+#multimeter button[aria-pressed=true]{color:#10263d;background:#e4f2ff;border-color:#e4f2ff}
+#multimeter .meter-modes button{min-width:40px;font-size:16px}
+#multimeter button:disabled{background:#273c53;color:#abbdd0;border-color:#4b617a;cursor:not-allowed}
+#multimeter #meter-swap{font-size:20px;line-height:1;background:transparent;border-color:transparent;padding:0}
+#multimeter #meter-swap:hover{background:#486784}
+.meter-probes b{display:grid;place-items:center;flex:none;width:19px;height:19px;border-radius:50%;background:#172231;box-shadow:0 0 0 1px #dce5ef;color:white;font:700 16px/1 Arial,sans-serif}
+.meter-probes [data-probe=red] b{background:#bd343e}
+#meter-tip{grid-area:tip;align-self:start;color:#d5e4f3;font-size:12px;line-height:1.3;text-align:center}
+#sim-main :is(.meter-red,.meter-black){--probe-color:#bf2539;z-index:7;box-shadow:0 0 0 2px var(--probe-color)}
+#sim-main .meter-black{--probe-color:#142032}
+#sim-main :is(.meter-red,.meter-black)::before{
+  content:"+";display:grid;place-items:center;position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
+  width:16px;height:16px;border-radius:50%;font:700 15px/1 Arial,sans-serif;color:white;background:var(--probe-color);box-shadow:0 0 0 1px white;
+}
+#sim-main .meter-black::before{content:"−"}
+#sim-main .meter-black.meter-red::before{content:"±";background:linear-gradient(90deg,#bd343e 50%,#142032 50%)}
+#sim-main .measuring .pin,#sim-main .measuring .breadboard-hole,#sim-main .measuring .wire-hit{cursor:crosshair}
+#sim-main .measuring :is(.pin,.breadboard-hole):hover{outline:2px solid #1676b7;outline-offset:3px}
+#sim-main .measuring :is(.pin,.breadboard-hole):focus-visible,#multimeter button:focus-visible{outline:3px solid #4d9dff;outline-offset:3px}
+#sim-main .toolbar{gap:8px;margin-bottom:12px}
+#sim-main .toolbar .chip{font-size:12px}
+#sim-main .toolbar>button,#sim-main .toolbar #undo{font-size:12px;padding:7px 9px}
+#sim-main .lesson,#sim-main .code-panel,#sim-main .workspace{min-width:0;overflow-wrap:anywhere}
+#sim-main .code-toolbar[hidden],#sim-main #signal-hint[hidden]{display:none}
+
+@media(min-width:1191px) and (max-width:1599px){
+  #sim-main,body.independent-workbench #sim-main{grid-template-columns:clamp(222px,18vw,282px) minmax(0,1fr) clamp(308px,25vw,390px)}
+  #sim-main .lesson{padding:21px 17px}
+  #sim-main .workspace,#sim-main .code-panel{padding:19px 14px}
+  #sim-main .lesson h1{font-size:36px;margin:15px 0 12px}
+  #sim-main .stage{min-width:720px}
+  #sim-main .code-head span{font-size:11px}
+  #sim-main .code-panel .cm-editor{font-size:13px}
+  #sim-main .workspace-head>.led-readout{width:auto;margin-left:auto}
+  #sim-main .workspace-head>button{order:2;font-size:12px;padding:7px 10px}
+}
+@media(max-height:880px) and (min-width:761px){
+  #sim-main .workspace,#sim-main .code-panel,#sim-main .lesson{padding-block:14px}
+  #sim-main .lesson .intro,#sim-main .workspace-head .eyebrow,#sim-main .code-panel:not(.code-observing) .code-intro{display:none}
+  #sim-main .workspace-head h2,#sim-main .code-head h2{margin:0}
+  #sim-main .lesson h1{font-size:30px;max-width:none;letter-spacing:-1px;margin-block:10px}
+  #sim-main #steps{margin:14px 0}
+  #sim-main article{font-size:15px}
+  #sim-main article p{line-height:1.5}
+  #sim-main .lesson-nav{margin:14px 0}
+  #sim-main .goal{padding-top:12px;margin-top:14px}
+  #sim-main .code-legend,#sim-main .toolbar .wire-label{display:none}
+  #sim-main .code-editor{height:clamp(255px,calc(100vh - 365px),390px)}
+  #sim-main .code-toolbar{margin-block:6px}
+  #sim-main .workspace-head,#sim-main .toolbar{margin-bottom:8px}
+  #sim-main .board:not(.with-breadboard){height:clamp(464px,calc(100vh - 293px),580px)}
+  #sim-main .stage:not(.with-breadboard){min-height:460px}
+  #sim-main .toolbar .sensor-control{margin-block:1px}
+}
+@media(max-width:1190px){
+  .bench-jump{display:flex;gap:12px;align-items:center}
+  :is(#sim-main,#esp-workbench) .bench-jump button{background:none;color:#d8eaff;border:none;font-size:13px;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+  #sim-main .bench-bar{grid-template-areas:"actions result signal" "runtime result signal" "jump result signal";padding:8px 13px;gap:4px 14px}
+  #esp-workbench .bench-bar{grid-template-areas:"actions result" "runtime result" "jump result"}
+  :is(#sim-main,#esp-workbench) .bench-actions button{font-size:13px;padding:8px 10px}
+  #sim-main .bench-result,#esp-workbench .bench-result{padding-left:12px}
+  #sim-main .stage{min-width:720px}
+}
+@media(max-width:960px){
+  #sim-main .bench-bar,#esp-workbench .bench-bar{
+    grid-template-columns:max-content minmax(0,1fr);grid-template-areas:"actions signal" "runtime signal" "jump signal" "result result";gap:3px 18px;padding:9px 12px;
+  }
+  #esp-workbench .bench-bar{grid-template-areas:"actions runtime" "jump jump" "result result"}
+  .bench-result,#sim-main .bench-result,#esp-workbench .bench-result{border-left:0;border-top:1px solid #40536a;padding:6px 0 0;max-height:120px}
+  #sim-main .bench-result .feedback,#esp-workbench .bench-result .esp-message,#signal-hint p{font-size:13px}
+  #sim-main .lesson,#sim-main .workspace,#sim-main .code-panel{padding:17px 13px}
+  #esp-workbench .bench-runtime{flex-wrap:wrap}
+}
+@media(max-width:900px){
+  #sim-main .workspace-head{flex-wrap:wrap}
+  #multimeter:not([hidden]){grid-template-columns:auto 1fr;grid-template-areas:"modes reading" "probes probes" "tip tip";padding:8px;gap:8px 12px}
+  #multimeter button{min-height:38px}
+}
+@media(max-width:760px){
+  #sim-main .sim-backbar{padding:9px 12px;align-items:center;gap:8px}
+  #sim-main .sim-backbar span:nth-child(2){font-size:13px}
+  #sim-main .sim-backbar span:nth-child(2) b,#sim-main .lesson .intro{display:none}
+  #sim-main .lesson h1{font-size:28px;letter-spacing:-1px;margin:9px 0}
+  #sim-main .lesson .steps{margin:14px 0}
+  #sim-main .board:not(.with-breadboard){height:470px}
+  #sim-main .stage:not(.with-breadboard){min-height:460px}
+  #sim-main .workspace-head .led-readout{width:auto}
+  #sim-main .workspace-head .eyebrow{display:none}
+  #sim-main .workspace-head h2{margin-top:4px}
+  #sim-main .code-head span{font-size:11px}
+  #sim-main .workspace-head>div{flex:1 0 52%}
+  #sim-main #meter-toggle{padding:7px 9px;font-size:12px}
+}
+@media(max-width:620px){
+  #sim-main .bench-bar,#esp-workbench .bench-bar{
+    grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"actions actions" "runtime jump" "signal signal" "result result";
+    padding:8px 10px;gap:4px 12px;
+  }
+  #esp-workbench .bench-bar{grid-template-areas:"actions actions" "runtime jump" "result result"}
+  .bench-actions{gap:5px}
+  :is(#sim-main,#esp-workbench) .bench-actions button{font-size:13px;min-height:40px;padding:7px 5px;flex:1 0 auto}
+  .bench-runtime{font-size:11px;gap:2px 8px;flex-wrap:wrap;padding:0}
+  .bench-jump{gap:9px;justify-content:space-between}
+  :is(#sim-main,#esp-workbench) .bench-jump button{font-size:12px;min-height:30px}
+  #signal-monitor{--trace-inset:76px}
+  #signal-monitor svg{height:17px;margin:2px 0}
+  .signal-row{font-size:11px}
+  .signal-caption{font-size:11px;flex-wrap:wrap;gap:2px 5px}
+  .signal-scale{font-size:10px}
+  #sim-main .bench-result,#esp-workbench .bench-result{max-height:min(24vh,158px)}
+  #signal-hint summary{padding:3px 0}
+  #esp-workbench .bench-bar{margin-inline:-6px}
+}
+@media(max-height:520px){
+  #sim-main .bench-bar,#esp-workbench .bench-bar{position:relative}
+  #sim-main,#esp-workbench{--bench-offset:8px!important}
+}
+.transfer-review{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;border-left:3px solid #b5e780;background:#172b30;color:#f1f8f2;padding:12px 14px;margin:12px 0;border-radius:4px 12px 12px 4px;font-size:15px;line-height:1.4}
+.transfer-review span{grid-column:1/-1;color:#c5d6d5;font-size:13px}
+.transfer-review button{padding:9px 14px}
+@media(max-width:570px){.transfer-review{grid-template-columns:1fr}.transfer-review button{justify-self:start}}

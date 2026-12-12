@@ -1,0 +1,290 @@
+{
+  "format": "nexora-save",
+  "version": 1,
+  "exportedAt": "2026-12-11T14:50:17.658Z",
+  "progress": {
+    "version": 1,
+    "game": {
+      "started": true,
+      "activeCase": "001",
+      "completedCases": [],
+      "unlockedCases": [
+        "001"
+      ],
+      "room": "workshop",
+      "score": 90,
+      "clues": [
+        "лог 08:39",
+        "запись в журнале",
+        "Журнал: HIGH → LOW → HIGH → LOW",
+        "Ветка внешнего LED не замкнута",
+        "5,0 В между 5V и GND",
+        "ограничение тока",
+        "собранный маяк"
+      ],
+      "inventory": [
+        "лог маяка",
+        "резистор 220 Ω",
+        "схема питания"
+      ],
+      "skills": [
+        "circuit"
+      ],
+      "unlocked": [
+        "briefing",
+        "workshop"
+      ],
+      "completed": [
+        0
+      ],
+      "inspectedPanel": true,
+      "askedMaya": true,
+      "recordedJournal": true,
+      "inspectedResistor": true,
+      "tookResistor": true,
+      "inspectedServer": false,
+      "inspectedButton": false,
+      "final": false,
+      "introStep": 3,
+      "introDone": true,
+      "journal": [
+        {
+          "title": "Входящее дело 001",
+          "text": "До прихода комиссии нужно вернуть сигнал в учебной лаборатории."
+        },
+        {
+          "title": "08:44 / Панель",
+          "text": "Питание есть, два импульса HIGH, затем разрыв после LOW."
+        },
+        {
+          "title": "08:45 / Решение",
+          "text": "Улика сохранена. Следующий шаг — собрать цепь и вернуть сигнал."
+        },
+        {
+          "title": "Диагностика / Прочитать журнал сигнала",
+          "text": "Это запись последнего запуска: программа переключала D13. Она не доказывает, что внешний LED был соединён с этим контактом."
+        },
+        {
+          "title": "Диагностика / Осмотреть путь тока",
+          "text": "На схеме аварии выход D13 не соединён с анодом LED через ограничивающий резистор. Питание платы сохранилось, но ток через внешний LED не идёт."
+        },
+        {
+          "title": "Диагностика / Проверить питание",
+          "text": "На плате есть напряжение питания. Версия «USB отключён» не объясняет погасший внешний LED."
+        },
+        {
+          "title": "Диагноз маяка",
+          "text": "Питание подтверждено; в журнале D13 переключался. Разрыв внешней ветви объясняет отсутствие света."
+        },
+        {
+          "title": "08:53 / Деталь",
+          "text": "Резистор 220 Ω должен стоять последовательно со светодиодом."
+        },
+        {
+          "title": "09:02 / Мастерская",
+          "text": "Первая цепь собрана. Внешний LED переключается каждые 500 мс. Следующая проверка — перенос на D12."
+        },
+        {
+          "title": "Навык добавлен в дело",
+          "text": "Сборка цепи"
+        }
+      ],
+      "reports": {},
+      "view": "workbench",
+      "workbenchIndex": 0,
+      "workbenchMode": "transfer",
+      "case2Stage": 0,
+      "case2Reached": 0,
+      "observation": null,
+      "repairResult": null,
+      "traceStep": 0,
+      "traceBound": 2,
+      "traceComplete": false,
+      "caseStage": 0,
+      "caseReached": 0,
+      "modelSeen": [],
+      "modelValue": 0,
+      "modelDone": false,
+      "modelSetting": "",
+      "caseSaves": {},
+      "rewarded": [
+        "001:лог 08:39",
+        "001:запись в журнале",
+        "001:Журнал: HIGH → LOW → HIGH → LOW",
+        "001:Ветка внешнего LED не замкнута",
+        "001:5,0 В между 5V и GND",
+        "001:ограничение тока",
+        "001:собранный маяк"
+      ],
+      "caseOne": {
+        "version": 1,
+        "checks": [
+          "program",
+          "circuit",
+          "power"
+        ],
+        "selected": "power",
+        "verdict": "circuit",
+        "transferDone": false
+      }
+    },
+    "workshop": {
+      "drafts": {
+        "0": {
+          "independent": false,
+          "code": "// Контакт, к которому подключён светодиод\nint ledPin = 13;\n\nvoid setup() {\n  pinMode(ledPin, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(ledPin, HIGH);\n  delay(500);\n  digitalWrite(ledPin, LOW);\n  delay(500);\n}",
+          "wires": [
+            {
+              "a": "uno:13",
+              "b": "led:A",
+              "color": "#e04f50"
+            },
+            {
+              "a": "led:C",
+              "b": "r:2",
+              "color": "#e04f50"
+            },
+            {
+              "a": "r:1",
+              "b": "uno:GND.2",
+              "color": "#e04f50"
+            }
+          ],
+          "breadboard": false,
+          "temperature": 25,
+          "step": 1,
+          "positions": {
+            "uno": {
+              "x": 36,
+              "y": 155
+            },
+            "r": {
+              "x": 355,
+              "y": 68
+            },
+            "led": {
+              "x": 602,
+              "y": 115
+            },
+            "button": {
+              "x": 395.2,
+              "y": 325
+            },
+            "sensor": {
+              "x": 595,
+              "y": 355
+            }
+          },
+          "canvasWidth": 760
+        },
+        "0-transfer": {
+          "independent": false,
+          "code": "// Контакт, к которому подключён светодиод\nint ledPin = 13;\n\nvoid setup() {\n  pinMode(ledPin, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(ledPin, HIGH);\n  delay(500);\n  digitalWrite(ledPin, LOW);\n  delay(500);\n}",
+          "wires": [
+            {
+              "a": "led:C",
+              "b": "r:2",
+              "color": "#e04f50"
+            },
+            {
+              "a": "r:1",
+              "b": "uno:GND.2",
+              "color": "#e04f50"
+            },
+            {
+              "a": "uno:12",
+              "b": "led:A",
+              "color": "#e04f50"
+            }
+          ],
+          "breadboard": false,
+          "temperature": 25,
+          "step": 0,
+          "positions": {
+            "uno": {
+              "x": 36,
+              "y": 155
+            },
+            "r": {
+              "x": 355,
+              "y": 68
+            },
+            "led": {
+              "x": 602,
+              "y": 115
+            },
+            "button": {
+              "x": 395.2,
+              "y": 325
+            },
+            "sensor": {
+              "x": 595,
+              "y": 355
+            }
+          },
+          "canvasWidth": 760
+        }
+      },
+      "completed": [
+        0
+      ],
+      "activeIndex": 0,
+      "mode": "transfer"
+    },
+    "electricity": {
+      "version": 1,
+      "page": 4,
+      "settings": [
+        {
+          "returnTo": "gnd"
+        },
+        {
+          "forward": true,
+          "placement": "after"
+        },
+        {
+          "resistance": 1000
+        },
+        {
+          "source": "d13"
+        }
+      ],
+      "seen": [
+        [
+          "open",
+          "5v",
+          "gnd"
+        ],
+        [
+          "reverse",
+          "before",
+          "after"
+        ],
+        [
+          "0",
+          "220",
+          "1000"
+        ],
+        [
+          "5v",
+          "d12",
+          "d13"
+        ]
+      ],
+      "solved": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "study": {
+      "version": 1,
+      "profile": {
+        "name": "Демо",
+        "group": "Маяк на D12"
+      },
+      "cases": {}
+    }
+  }
+}

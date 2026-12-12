@@ -87,6 +87,7 @@ export function reportHtml(progress,catalog,now=new Date()) {
     const r=study.cases[item.id],indices=CASE_MISSIONS[item.id];
     const programs=indices.flatMap(index=>[{index,label:'Программа · модуль '+(index+1),draft:index>=9?progress.espWorkshop?.[index]:progress.workshop?.drafts?.[index]},...(index===0?[{index,label:'Перенос маяка на D12',draft:progress.workshop?.drafts?.['0-transfer']}]:[])]).filter(({draft})=>typeof draft?.code==='string');
     return '<section><h2>Дело '+e(item.id)+' · '+e(item.title)+'</h2>'+
+      (item.id==='001'&&(progress.game?.activeCase==='001' ? progress.game.caseOne : progress.game?.caseSaves?.['001']?.caseOne ?? progress.game?.caseOne)?.transferDone?'<p><b>Испытание пройдено.</b> Маяк перенесён на D12. Вспышка и пауза по 500 мс.</p>'+(!r?.reflection.passed?'<p><b>Самопроверка по D8.</b> '+(r?.reflection.attempts?'Пока нет верного ответа.':'Ученик ещё не отвечал.')+'</p>':''):'')+
       (r?.reflection.passed?'<p><b>Самопроверка:</b> '+e(reflections[item.id].question)+' Ответ: '+e(r.reflection.answer)+'. '+e(reflections[item.id].choices[r.reflection.reason])+'</p>':'')+
       (r?.explanation?'<p><b>Вывод студента:</b> '+e(r.explanation)+'</p>':'')+
       (r?.errors.length?'<h3>Сообщения, полученные на стенде</h3><ul>'+r.errors.map(x=>'<li>'+e(x.message)+'</li>').join('')+'</ul>':'')+

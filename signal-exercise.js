@@ -13,7 +13,7 @@ export function createSignalExercise({mount,saved,integrated=false,onChange=()=>
       root.querySelector('p').remove();
       root.querySelectorAll('.signal-selected-code').forEach(el=>el.remove());root.querySelector('[data-signal-apply]').remove();
       root.querySelector('.signal-preview-note').textContent='Лента показывает ожидаемые уровни. Кнопка «Запустить» ниже проверит программу на собранной схеме.';
-      root.querySelector('.signal-exercise-status').textContent=state.applied?'Эта программа запущена на плате. Понаблюдай за LED, затем нажми «Проверить миссию».':ready?'Все команды выбраны. Нажми «Запустить» под программой.':'Заполни все пять полей, чтобы запустить программу.';
+      root.querySelector('.signal-exercise-status').textContent=state.applied?'Эта программа запущена на плате. Понаблюдай за LED, затем нажми «Проверить».':ready?'Все команды выбраны. Нажми «Запустить» под программой.':'Заполни все пять полей, чтобы запустить программу.';
     }
     root.querySelectorAll('select').forEach(el=>el.disabled=disabled);
     if(focusSelector)root.querySelector(focusSelector)?.focus({preventScroll:true});
