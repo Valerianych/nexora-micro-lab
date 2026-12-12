@@ -22,8 +22,14 @@ async function verify(width){
   const browser=mobile&&process.env.NEXORA_WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.NEXORA_BROWSER_PATH||undefined});
   const page=await browser.newPage({isMobile:mobile,hasTouch:mobile,viewport:{width,height:mobile?844:900},reducedMotion:width===320?'reduce':'no-preference'});
   const errors=[];
+  let compilerRequests=0,interrupted=false;
+  const interruptedPath='/avr/assets/fs/arduino/core/new.h';
+  page.on('request',r=>{if(r.url().includes('/avr/worker.js'))compilerRequests++;});
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()]);});
+  page.on('response',r=>{
+    if(interrupted&&r.status()===503&&r.url().endsWith(interruptedPath))return;
+    if(r.status()>=400)errors.push([r.status(),r.url()]);
+  });
   page.setDefaultTimeout(10000);
   const el=sel=>page.locator(sel),tap=locator=>mobile?locator.tap():locator.click();
   const pin=id=>el('.pin[data-pin="'+id+'"]');
@@ -88,12 +94,30 @@ async function verify(width){
     await tap(pin('uno:GND.2'));await line('замкнута');
     assert.deepEqual((await state()).wires.map(w=>[w.a,w.b]),[['uno:13','r:1'],['r:2','led:A'],['led:C','uno:GND.2']]);
     await clearPins();
+    await tap(el('#run'));
+    await el('#feedback.success').waitFor({timeout:20000});
+    assert.equal(compilerRequests,0,'the first sketch runs with no compiler downloads');
+    await line('Есть нужный сигнал');
+    await shot('signal');
+    if(mobile)assert.ok(await page.evaluate(()=>{
+      const led=document.querySelector('[data-part="led"]').getBoundingClientRect();
+      const board=document.querySelector('#board').getBoundingClientRect();
+      return led.left>=board.left&&led.right<=board.right&&led.bottom<=innerHeight;
+    }),'the external LED is in view after starting on a phone');
+    await tap(el('#stop'));await line('замкнута');
     if(!mobile){
-      await tap(el('#run'));
-      await el('#feedback.success').waitFor({timeout:120000});
-      await line('Есть нужный сигнал');
-      await shot('signal');
-      await tap(el('#stop'));await line('замкнута');
+      if(server){
+        // Simulate the Pages outage we saw on the first cold compiler load.
+        await page.context().route('**'+interruptedPath,route=>{
+          interrupted=true;
+          return route.fulfill({status:503,body:'Temporarily unavailable'});
+        },{times:1});
+        await el('#code-editor .cm-content').fill(before.code.replaceAll('delay(500)','delay(250)'));
+        await tap(el('#run'));
+        await el('#feedback.error').filter({hasText:'250 мс'}).waitFor({timeout:30000});
+        assert.ok(interrupted&&compilerRequests===2,'retry one network failure and execute the edited sketch');
+        await tap(el('#stop'));
+      }
       await tap(el('#undo'));await line('GND');
       await tap(el('#maya-call'));await menuItem('Помоги найти');
       assert.match(await el('#maya-content p').innerText(),/земли|возвращается/);

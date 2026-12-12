@@ -220,6 +220,16 @@ export function mountMaya({board,stage,pins,read}){
       }
       const next=mentorHint(state,event==='error'?'error':'next');
       say(next);
+      // The last wire often ends at GND on the left edge of a phone. Keep
+      // the external LED in view so the first blink is visible immediately.
+      if(event==='run'&&compact&&!dragging&&next.target==='trace'){
+        const led=destination('led').getBoundingClientRect();
+        const bounds=board.getBoundingClientRect();
+        if(led.left<bounds.left||led.right>bounds.right){
+          const left=led.left-stage.getBoundingClientRect().left+(led.width-board.clientWidth)/2;
+          board.scrollTo({left,behavior:reduced.matches?'instant':'smooth'});
+        }
+      }
       if(level==='guide'&&next.pose==='point'&&pins.has(next.target)&&!state.selected)mark(next.target,false);
     });
   }

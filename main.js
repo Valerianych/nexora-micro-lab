@@ -566,16 +566,31 @@ function stop(){
   menu.disabled=false;setCodeEditable(workbenchMode!=='observe');
 }
 function compileSource(source){return new Promise((resolve,reject)=>{const worker=new Worker(new URL('avr/worker.js',document.baseURI),{type:'module'});compileWorker=worker;const timeout=setTimeout(()=>{worker.terminate();if(compileWorker===worker)compileWorker=null;reject(new Error('Компилятор не ответил за 3 минуты. Обнови страницу и попробуй ещё раз.'));},180000);const cleanup=()=>{clearTimeout(timeout);worker.terminate();if(compileWorker===worker){compileWorker=null;cancelCompile=null;}};cancelCompile=()=>{cleanup();reject(new Error('Компиляция остановлена'));};worker.onmessage=e=>{cleanup();e.data.ok?resolve(e.data.result):reject(new Error(e.data.error?.message||'Не удалось скомпилировать программу'));};worker.onerror=e=>{cleanup();reject(new Error(e.message||'Не удалось загрузить компилятор'));};worker.postMessage({source:'#include <Arduino.h>\n#line 1 "sketch.ino"\n'+source,sensors:[],assetsBase:new URL('avr/',document.baseURI).href});});}
+const compilerUnavailable=message=>/Failed to fetch|NetworkError|Load failed|Не удалось загрузить компилятор/i.test(message);
+async function compiledProgram(source,id){
+  // Only firmware is cached. The emulator still runs it against the student's
+  // current nets and inputs. Any edit requires its own compilation.
+  if(lastHex&&lastSource===source)return {hex:lastHex,fitsTarget:true};
+  if(source===missions[0].code)return {hex:FIRST_SKETCH_HEX,fitsTarget:true};
+  feedback('Собираю программу. После компиляции плата запустится автоматически.');
+  log('Компиляция Arduino C++…\nПри первой сборке загружаются инструменты (~18 МБ и файлы Arduino).');
+  try{return await compileSource(source);}
+  catch(error){
+    if(id!==runId||!compilerUnavailable(error.message))throw error;
+    feedback('Загрузка компилятора прервалась. Пробую ещё раз…');
+    await new Promise(resolve=>setTimeout(resolve,900));
+    if(id!==runId)return;
+    return compileSource(source);
+  }
+}
 async function run(){
  stop();
  const blockIssue=programBuilder?.problem();if(blockIssue){feedback(blockIssue,'error');log(blockIssue);return;}
  const id=runId,source=currentCode();compileDiags=[];showCodeDiagnostics(analyzeSketch(source));
  const circuit=inspectCircuit(wires,false,breadboard);
  busy=true;meter.refresh();programBuilder?.setDisabled(true);$('run').disabled=true;$('run').textContent='Сборка…';$('stop').disabled=false;$('check').disabled=true;$('runtime-status').textContent='Компиляция';
- feedback('Собираю программу. После компиляции плата запустится автоматически.');
- log('Компиляция Arduino C++…\nПри первом запуске загружаются инструменты (~18 МБ и файлы Arduino).');
  try{
-   let result;if(lastHex&&lastSource===source)result={hex:lastHex,fitsTarget:true};else result=await compileSource(source);
+   const result=await compiledProgram(source,id);
    if(id!==runId)return;if(!result.fitsTarget)throw new Error('Программа не помещается в память Arduino Uno.');lastHex=result.hex;lastSource=source;
    busy=false;programBuilder?.setDisabled(false);serialText='';let faultMessage=null;
    sim=new Emulator(result.hex,wires.map(w=>({...w})),{breadboard,temperature,onChange:setLight,onSerial:char=>{serialText=(serialText+char).slice(-3000);},onFault:message=>{faultMessage=message;}});
@@ -595,7 +610,18 @@ async function run(){
      raf=requestAnimationFrame(frame);
    }
    raf=requestAnimationFrame(frame);
- }catch(e){if(id!==runId)return;stop();const compilerMessage=e.message.replaceAll('/build/HorangFirmware.cpp','sketch.ino');compileDiags=compilerDiagnostics(source,compilerMessage);showCodeDiagnostics([...analyzeSketch(source),...compileDiags]);feedback('Программа пока не запускается. Посмотри подсказку у нужной строки.','error');log(compilerMessage);}
+ }catch(e){
+   if(id!==runId)return;
+   stop();
+   const compilerMessage=e.message.replaceAll('/build/HorangFirmware.cpp','sketch.ino');
+   log(compilerMessage);
+   if(compilerUnavailable(compilerMessage)){
+     feedback('Не удалось загрузить компилятор. Проверь подключение к сети и нажми «Запустить» ещё раз.','error');
+     return;
+   }
+   compileDiags=compilerDiagnostics(source,compilerMessage);showCodeDiagnostics([...analyzeSketch(source),...compileDiags]);
+   feedback('Программа пока не запускается. Посмотри подсказку у нужной строки.','error');
+ }
 }
 $('run').onclick=run;
 $('stop').onclick=()=>{
@@ -726,7 +752,7 @@ maya=mountMaya({board,stage,pins,read:()=>{
   const result=$(esp?'esp-messages':'feedback');
   const error=result?.classList.contains('error')?result.textContent:'';
   if(esp)return {esp,error,independent:$('esp-workbench').classList.contains('is-independent')};
-  return {mission,esp,error,independent:missions[mission]?.independent,mode:workbenchMode,
+  return {mission,esp,error,unavailable:compilerUnavailable(error),independent:missions[mission]?.independent,mode:workbenchMode,
     wires,breadboard,code:currentCode(),running,selected,meter:meter.active,guide:diagnosis,compileError:compileDiags[0]?.message};
 }});
 initCodeEditor();loadMission(restoredWorkshop.activeIndex,{mode:restoredWorkshop.mode});savingReady=true;renderWires();Promise.all([...parts.values()].map(p=>p.element.updateComplete)).then(refreshCanvas);

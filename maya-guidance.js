@@ -39,6 +39,7 @@ export function mentorHint(s,request='next'){
     return hint('code','Какой вход изменился и какой выход должен отреагировать?','Сопоставь контакты модуля с программой. Меняй по одному входу и следи за результатом.');
   }
   const {mission,selected,mode,wires,breadboard,guide,meter,code,running}=s;
+  if(s.unavailable)return question('run','Не удалось загрузить инструменты. Оставь схему как есть и попробуй снова.',s.error);
   const {n,led,error,reason,reversed}=inspectCircuit(wires,false,breadboard);
   const output=codePin(code);
   const transfer=mode==='transfer';

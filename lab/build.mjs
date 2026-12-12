@@ -5,7 +5,7 @@ import {lessons, firmwareSource} from './lessons.js';
 
 // Cache executable AVR firmware for instant first runs. Edited sketches go to
 // the project's regular AVR compiler. No signals or answers are precomputed.
-export async function buildLab() {
+export async function compileExamples(sketches) {
   const cache = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, opts) => String(url).startsWith('file:')
@@ -13,14 +13,19 @@ export async function buildLab() {
       'Content-Type':String(url).endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream'
     }}) : originalFetch(url, opts);
   try {
-    for (const {code} of lessons) {
+    for (const {code} of sketches) {
       const {hex, flashBytes, fitsTarget} = await buildFirmware({source:firmwareSource(code)});
-      if (!fitsTarget) throw new Error('Lab example too large for Uno');
+      if (!fitsTarget) throw new Error('Starter sketch too large for Uno');
       cache.push([code, {hex, flashBytes}]);
     }
   } finally {
     globalThis.fetch = originalFetch;
   }
+  return cache;
+}
+
+export async function buildLab() {
+  const cache=await compileExamples(lessons);
   await build({
     entryPoints:['lab/main.js'], bundle:true, format:'esm', outfile:'dist/lab/app.js',
     define:{STARTER_FIRMWARE:JSON.stringify(cache)}, minify:true, target:'es2022',
