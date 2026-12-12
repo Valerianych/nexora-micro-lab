@@ -2,6 +2,17 @@ import assert from 'node:assert/strict';
 import {electricityExperiments,normalizeElectricity,observeElectricity,hasElectricityEvidence} from './electricity-model.js';
 import {inspectCircuit} from './engine.js';
 import {readProgress,writeProgress} from './progress.js';
+import {experiments,rhythmPath} from './story-practice.js';
+
+assert.equal(experiments.length,electricityExperiments.length);
+for(const [i,scene] of experiments.entries()){
+  assert.deepEqual(scene.setups.map(setup=>observeElectricity(i,setup).key),electricityExperiments[i].required);
+  assert.equal(scene.hints.indexOf(null),electricityExperiments[i].correct);
+  assert.equal(scene.hints.length,scene.replies.length);
+}
+assert.equal(rhythmPath(250),'M0 4H250V40H500V4H750V40H1000');
+assert.equal(rhythmPath(500),'M0 4H500V40H1000');
+assert.throws(()=>rhythmPath(0),RangeError);
 
 for(const returnTo of ['open','5v']){
   const result=observeElectricity(0,{returnTo});

@@ -1,0 +1,102 @@
+/* A trial is part of the current illustrated scene. */
+.scene .practice-scene{padding:60px 20px 24px;min-height:0;max-height:none;overflow:visible}
+.practice-scene .comic-intro-head{display:none}
+.practice-scene .comic-intro-grid{margin-top:0;container:practice / inline-size}
+.practice-scene .story-beat-panel{
+  display:grid;grid-template-columns: minmax(0, .93fr) minmax(0, 1.07fr);
+  grid-template-rows:auto 1fr;grid-template-areas:"picture desk" "words desk";
+  transform:none;animation:none;border-radius:4px;
+}
+.practice-scene .comic-intro-image{grid-area:picture}
+.practice-scene .comic-intro-caption{grid-area:words;min-width:0}
+.practice-scene .comic-intro-caption h3{margin:8px 0;font-size:clamp(21px,1.8vw,27px);line-height:1.15}
+.practice-scene .comic-intro-caption p{font-size:15px;line-height:1.55}
+.practice-scene .comic-voice{font-size:16px;color:#2c4329;line-height:1.45;margin:16px 0 0}
+.practice-scene .comic-voice b{display:block;color:#38571f;font:700 14px/1.5 system-ui,sans-serif;margin-bottom:3px}
+.practice-desk{
+  grid-area:desk;min-width:0;padding:19px;color:#e6f0f5;background:#122637;
+  font:14px/1.45 system-ui,sans-serif;overflow-wrap:anywhere;
+}
+.practice-desk [hidden],.practice-desk .comic-intro-action:disabled{display:none}
+.practice-desk button,.practice-help summary{cursor:pointer;min-height:44px}
+.practice-desk :is(button,input,summary):focus-visible{outline:3px solid #fff;outline-offset:3px}
+.practice-desk .comic-intro-action{font-size:14px;width:100%;margin-bottom:4px;line-height:1.25}
+.practice-desk .comic-intro-action:after{content:none}
+.practice-label{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:650;margin-bottom:9px}
+.practice-label span:last-child{font:12px/1.4 monospace;color:#c8f36b}
+.practice-desk .electric-circuit{margin-bottom:10px;border-radius:7px}
+.practice-desk .electric-circuit svg{max-height:204px}
+.practice-desk .electric-diagram-caption{display:none}
+.practice-desk .electric-circuit .electric-label{font-size:20px}
+.practice-desk .electric-circuit .electric-contact-label{font-size:21px}
+.practice-desk .electric-circuit .electric-board-sub{font-size:17px}
+.electric-circuit.dim-led .electric-led{fill:#87ad49;filter:none}
+.electric-circuit.dim-led .electric-light-rays{opacity:.35}
+@keyframes current-pulse{50%{opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+  .electric-circuit.is-blinking .electric-flow{animation:electric-flow 1.2s linear infinite,current-pulse 1s step-end infinite}
+  .electric-circuit.is-blinking .electric-light-rays{animation:current-pulse 1s step-end infinite}
+}
+.practice-desk fieldset{margin:0;padding:0;border:none;min-width:0}
+.practice-desk legend{font-weight:600;line-height:1.45;color:#edf4f9;font-size:14px;margin-bottom:7px;padding:0}
+.practice-variants{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.practice-desk button:not(.comic-intro-action){
+  border-radius:8px;border:1px solid #66859a;background:#243f54;color:#f5fbff;
+  font:600 14px/1.35 system-ui,sans-serif;padding:10px;
+}
+.practice-desk .practice-variants button:not(.comic-intro-action){padding:8px 2px}
+.practice-variants small{display:block;color:#c1d9e8;font-size:12px;margin-top:3px;font-weight:500}
+.practice-desk button:not(.comic-intro-action):hover:not(:disabled){background:#35556b}
+.practice-desk button[aria-pressed=true]:not(.comic-intro-action),
+.practice-desk .explained button.chosen{color:#ebffd0;background:#2c4934;border-color:#c8f36b}
+.practice-variants [aria-pressed=true] small{color:#d7f3b3}
+.practice-reading,.practice-answer:not(:empty){margin:12px 0 0;padding-left:12px;line-height:1.5;border-left:3px solid #7fa8c3}
+.practice-answer:not(:empty){color:#ffe1b3;border-color:#e6ac64}
+.explained .practice-answer:not(:empty),.practice-reading.matched{color:#dcf6bb;border-color:#c8f36b}
+.practice-help{padding:0;margin:6px 0 0;border:none;background:transparent;color:#d0e7f5}
+.practice-help summary{font-size:13px;line-height:1.45;padding:12px 0;color:#d0e7f5}
+.practice-help p{font-size:14px;color:#d5e7ee;margin:0 0 12px}
+.practice-desk .practice-replies{border-top:1px solid #436073;padding-top:12px;margin-top:4px}
+.practice-replies legend{float:left;width:100%;margin-bottom:6px}
+.practice-replies legend b{color:#c8f36b;margin-right:6px}
+.practice-replies button{display:block;text-align:left;width:100%;margin:7px 0 0;clear:both}
+.practice-replies button:disabled{opacity:1;cursor:default}
+.practice-desk .practice-replies button.chosen{border-color:#e6ac64}
+.practice-desk .explained .practice-replies button.chosen{border-color:#c8f36b}
+.practice-desk .explained .practice-replies button:not(.chosen){display:none}
+.practice-code,.phase-code{padding:12px;margin:12px 0;background:#0a1926;border:1px solid #375363;border-radius:7px}
+.practice-desk code{background:transparent;color:#e5f3ff;font:13px/1.6 monospace;display:block;padding:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.phase-code>div{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.phase-code span{font-size:12px;color:#b1c6d6}
+.phase-code span.lit,.practice-desk .wait-line,.practice-desk code b,.timing-scene output{color:#c8f36b}
+.timing-scene label{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}
+.timing-scene input{width:100%;min-height:40px;margin:6px 0 0;accent-color:#c8f36b;cursor:pointer}
+.rhythm-traces{color:#d3dfe6;font-size:13px}
+.rhythm-traces svg{display:block;width:100%;height:43px;background:linear-gradient(to right,#45647a 1px,transparent 1px) left center/25% 100% #0c1926;margin:6px 0}
+.rhythm-traces path{stroke:#dbe7f3;stroke-width:2;fill:none}
+.rhythm-traces svg:last-of-type path{stroke:#c8f36b}
+.rhythm-axis{display:flex;justify-content:space-between;font:12px/1.3 monospace}
+.probe-button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%}
+.probe-button i{height:28px;width:28px;border-radius:50%;border:3px solid #101e2b;background:#aad75e;box-shadow:0 3px 0 #668234}
+.probe-button[aria-pressed=true] i{transform:translateY(3px);box-shadow:inset 0 3px 5px #3e541d}
+.practice-desk code.executed{background:#c8f36b;color:#152814}
+#trial-notes{margin:18px 0 0;padding:10px 12px;border:1px solid #53667c;border-radius:8px;color:#e3edf8;font:14px/1.5 system-ui,sans-serif}
+#trial-notes summary{color:#d7f0ab;cursor:pointer;font-weight:600}
+#trial-notes ul{margin:8px 0 0;padding-left:17px}
+#trial-notes li+li{margin-top:7px}
+@container practice (max-width:680px){
+  .practice-scene .story-beat-panel{display:block}
+  .practice-scene .comic-intro-caption{padding:13px}
+  .practice-scene .comic-intro-caption p{font-size:14px;line-height:1.42}
+  .practice-scene .comic-voice{margin-top:10px;padding:9px 11px;font-size:15px;line-height:1.4}
+  .practice-scene .comic-voice b{display:inline;margin-right:5px}
+  .practice-desk{padding:14px 12px}
+}
+@media(max-width:760px){
+  .scene .practice-scene{padding:56px 9px 12px}
+  .practice-variants{gap:4px}
+  .practice-desk .practice-variants button:not(.comic-intro-action){font-size:13px}
+  .practice-desk .practice-variants small{font-size:11px}
+  .practice-desk code{font-size:12px}
+  .practice-desk .phase-code{padding:8px}
+}

@@ -10,17 +10,17 @@ function controls(index,settings) {
   return `<div class="electric-code"><span>Программа Arduino</span><code><b>int</b> ledPin = <em>13</em>;<br>pinMode(ledPin, <strong>OUTPUT</strong>);<br>digitalWrite(ledPin, <strong>HIGH</strong>);<br>digitalWrite(ledPin, <strong>LOW</strong>);</code></div><fieldset><legend>К какому контакту подключить цепь?</legend>${choices('source',[['5v','Питание 5V'],['d12','Контакт D12'],['d13','Контакт D13']],settings.source)}</fieldset>`;
 }
 
-function circuit(index,settings,result) {
+export function circuit(index,settings,result,id='electric-diagram-title') {
   const {config}=observeElectricity(index,settings),on=result?.status==='on',unsafe=result?.status==='unsafe';
   const source=config.source==='5v'?'5V':config.source.toUpperCase(),returnTo=config.returnTo;
   const before=config.placement==='before',rY=before?130:240,rValue=config.resistance===0?'Перемычка':`${config.resistance} Ω`;
   const bottom=returnTo==='open'?'M 500 130 V 240 H 330 M 285 240 H 148':returnTo==='5v'?'M 500 130 V 240 H 176 V 130 H 148':'M 500 130 V 240 H 148';
   const mode=on?(index===3&&!result.onLow?' is-blinking':' is-on'):unsafe?' is-unsafe':'';
   return `<div class="electric-circuit${mode}" aria-label="Учебная схема цепи">
-    <svg viewBox="0 0 640 330" role="img" aria-labelledby="electric-diagram-title">
-      <title id="electric-diagram-title">${escape(source)} — резистор — светодиод — ${returnTo==='open'?'разрыв':returnTo==='5v'?'5V':'GND'}. ${result?escape(result.headline):'Выбери соединение и проведи опыт.'}</title>
-      <defs><pattern id="electric-grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#527184" opacity=".3"/></pattern></defs>
-      <rect width="640" height="330" fill="url(#electric-grid)"/>
+    <svg viewBox="0 0 640 330" role="img" aria-labelledby="${id}">
+      <title id="${id}">${escape(source)} — ${before?'резистор — светодиод':'светодиод — резистор'} — ${returnTo==='open'?'разрыв':returnTo==='5v'?'5V':'GND'}. ${result?escape(result.headline):'Выбери соединение и проведи опыт.'}</title>
+      <defs><pattern id="${id}-grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#527184" opacity=".3"/></pattern></defs>
+      <rect width="640" height="330" fill="url(#${id}-grid)"/>
       <rect x="18" y="76" width="130" height="200" rx="12" fill="#266481" stroke="#60a7c4" stroke-width="2"/>
       <rect x="26" y="91" width="25" height="37" rx="3" fill="#c0c9d1"/><rect x="30" y="207" width="32" height="34" rx="4" fill="#0d1a2c"/>
       <rect x="69" y="159" width="57" height="53" rx="4" fill="#112b3c"/><text x="83" y="113" text-anchor="middle" class="electric-board-title">UNO</text><text x="82" y="264" text-anchor="middle" class="electric-board-sub">USB · 5 В</text>
@@ -29,13 +29,14 @@ function circuit(index,settings,result) {
       ${returnTo==='open'?'<path d="M 285 240 H 330" class="electric-gap"/><text x="308" y="278" text-anchor="middle" class="electric-label">Разрыв</text>':''}
       <circle cx="148" cy="130" r="7" class="electric-contact"/><circle cx="148" cy="240" r="7" class="electric-contact"/><text x="136" y="148" text-anchor="end" class="electric-contact-label">${source}</text><text x="136" y="236" text-anchor="end" class="electric-contact-label">GND</text>
       <rect x="221" y="${rY-13}" width="80" height="26" rx="6" fill="#edd4a2" stroke="#8c6a40" stroke-width="2"/>
-      ${config.resistance===0?`<path d="M 229 ${rY} H 293" stroke="#556574" stroke-width="5"/>`:`<path d="M 236 ${rY-12} V ${rY+12} M 250 ${rY-12} V ${rY+12}" stroke="#c75538" stroke-width="6"/><path d="M 267 ${rY-12} V ${rY+12}" stroke="#915828" stroke-width="6"/>`}
+      ${config.resistance===0?`<path d="M 229 ${rY} H 293" stroke="#556574" stroke-width="5"/>`:
+        (config.resistance===220?['#c75538','#c75538','#915828']:['#915828','#172130',config.resistance===1000?'#c75538':'#915828']).map((color,i)=>`<path d="M ${236+i*15} ${rY-12} V ${rY+12}" stroke="${color}" stroke-width="6"/>`).join('')}
       <text x="262" y="${before?96:286}" text-anchor="middle" class="electric-label">${rValue}</text>
       <path d="M ${config.forward?'371 115 L 409 130 L 371 145':'413 115 L 375 130 L 413 145'} Z" class="electric-led"/>
       <path d="M ${config.forward?'409':'375'} 110 V 150" stroke="#dae6e8" stroke-width="4"/>
       <path d="M 391 96 l 9 -16 m -9 3 l 9 -3 l 2 9 M 405 103 l 9 -16 m -9 3 l 9 -3 l 2 9" class="electric-light-rays"/>
       <text x="354" y="175" text-anchor="middle" class="electric-contact-label">${config.forward?'A (+)':'C (−)'}</text><text x="432" y="175" text-anchor="middle" class="electric-contact-label">${config.forward?'C (−)':'A (+)'}</text><text x="392" y="59" text-anchor="middle" class="electric-label">Светодиод</text>
-      <text x="554" y="213" text-anchor="middle" class="electric-reading">${result?unsafe?'!':on?'СВЕТ':'ТЕМНО':'?'}</text>
+      <text x="554" y="213" text-anchor="middle" class="electric-reading">${result?unsafe?'!':on?result.onLow?'СВЕТ':'МИГАЕТ':'ТЕМНО':'?'}</text>
       <text x="554" y="237" text-anchor="middle" class="electric-label">${result?result.currentMa===null?'перегрузка':`${result.currentMa.toLocaleString('ru-RU',{maximumFractionDigits:1})} мА`:'ждём опыт'}</text>
     </svg>
     <div class="electric-diagram-caption">${index===3?'Программа проверяется в двух фазах: HIGH → LOW.':on?'Пунктир показывает условное направление тока в замкнутой цепи.':'Измени один параметр, затем проверь, появился ли ток.'}</div>
@@ -49,6 +50,22 @@ export function createElectricitySchool({saved,onChange=()=>{}}={}) {
   const complete=()=>state.solved.every(Boolean);
   const reached=()=>complete()?4:state.solved.findIndex(value=>!value);
   const dirty=()=>{result=null;answerFeedback='';};
+  // The scene and the optional reference share the same evidence and unlocks.
+  function observe(page,settings){
+    if(!electricityExperiments[page]||page>reached())return;
+    state.page=page;
+    state.settings[page]={...settings};
+    const reading=observeElectricity(page,settings);
+    if(electricityExperiments[page].required.includes(reading.key)&&!state.seen[page].includes(reading.key))state.seen[page].push(reading.key);
+    changed();
+    return reading;
+  }
+  function answer(page,choice){
+    if(!electricityExperiments[page]||page>reached()||!hasElectricityEvidence(page,state.seen[page])||choice!==electricityExperiments[page].correct)return false;
+    state.solved[page]=true;
+    changed();
+    return true;
+  }
   function render(focusSelector) {
     const page=state.page,finished=page===4,lesson=electricityExperiments[page];
     dialog.innerHTML=`<header class="electric-header"><div><span class="electric-eyebrow">МАЯ / ЛАБОРАТОРИЯ ГИПОТЕЗ</span><h2 id="electricity-title">${finished?'Теперь ты знаешь, что проверять.':'Почему маяк молчит?'}</h2></div><button type="button" class="electric-close" data-electric-close aria-label="Закрыть урок">×</button></header>
@@ -71,15 +88,14 @@ export function createElectricitySchool({saved,onChange=()=>{}}={}) {
       dirty();render(`[data-electric-option="${key}"][data-value="${value}"]`);changed();return;
     }
     if(target.hasAttribute('data-electric-run')){
-      result=observeElectricity(state.page,state.settings[state.page]);
-      if(electricityExperiments[state.page].required.includes(result.key)&&!state.seen[state.page].includes(result.key))state.seen[state.page].push(result.key);
-      render('[data-electric-run]');changed();return;
+      result=observe(state.page,state.settings[state.page]);
+      render('[data-electric-run]');return;
     }
     if(target.hasAttribute('data-electric-answer')){
       const lesson=electricityExperiments[state.page];
-      if(Number(target.dataset.electricAnswer)===lesson.correct){state.solved[state.page]=true;answerFeedback=`<b>Верно.</b> ${lesson.explanation}`;}
+      if(answer(state.page,Number(target.dataset.electricAnswer))){answerFeedback=`<b>Верно.</b> ${lesson.explanation}`;}
       else answerFeedback=`<b>Сравни результаты ещё раз.</b> ${state.page===0?'При 5V на обоих концах свет не появился. А при 5V и GND появился.':state.page===1?'Сравни два опыта с правильно включённым LED: ток одинаков и перед ним, и после него.':state.page===2?'Сопоставь ток в опытах с 220 и 1000 Ом, а не только напряжение питания.':'Сравни фазы HIGH и LOW: какой контакт меняется по команде программы?'}`;
-      render(`[data-electric-answer="${target.dataset.electricAnswer}"]`);changed();return;
+      render(`[data-electric-answer="${target.dataset.electricAnswer}"]`);return;
     }
     if(target.hasAttribute('data-electric-next')){state.page++;dirty();render();dialog.querySelector('h3')?.scrollIntoView({block:'nearest'});dialog.querySelector('[data-electric-option], [data-electric-finish]')?.focus({preventScroll:true});changed();return;}
     if(target.hasAttribute('data-electric-finish')){const callback=onFinish;dialog.close();callback?.();}
@@ -89,7 +105,7 @@ export function createElectricitySchool({saved,onChange=()=>{}}={}) {
     open({onComplete}={}){onFinish=onComplete||null;dirty();render();if(!dialog.open)dialog.showModal();},
     close(){if(dialog.open)dialog.close();onFinish=null;},
     reset(){state=normalizeElectricity();dirty();if(dialog.open)render();changed();},
-    isComplete:complete,
+    isComplete:complete,observe,answer,
     snapshot:()=>structuredClone(state),
   };
 }

@@ -5,7 +5,8 @@ import {CASE_MISSIONS, extraCases} from './case-stories.js';
 import {modelMarkup, bindModel} from './case-models.js';
 import {loopTrace} from './case-two.js';
 import {createImageCache, createSceneGate, artSource} from './story-media.js';
-import {createElectricitySchool} from './electricity-school.js';
+import {createElectricitySchool} from './electricity-school.js?v=20261212-story';
+import {experiments,mountExperiment,mountRhythm,mountButton} from './story-practice.js';
 import {diagnosticChecks,normalizeCaseOne,diagnosisComplete} from './case-one.js';
 const $ = (id) => document.getElementById(id);
 const electricitySchool = createElectricitySchool({saved:readProgress().electricity,onChange:value=>writeProgress('electricity',value)});
@@ -65,9 +66,9 @@ let primaryStoryAction=null,storyBarFrame=0;
 function syncStoryBar(){
   cancelAnimationFrame(storyBarFrame);storyBarFrame=requestAnimationFrame(()=>{
     primaryStoryAction=comicIntro?.querySelector('.is-new [data-intro-action], [data-story-action]');
-    const blocked=!state.started||document.body.classList.contains('workbench-open')||document.querySelector('dialog[open],.case-reveal,.mission-transition');
+    const blocked=!state.started||document.body.classList.contains('workbench-open')||comicIntro.classList.contains('practice-scene')||document.querySelector('dialog[open],.case-reveal,.mission-transition');
     const rect=primaryStoryAction?.getBoundingClientRect(),visible=rect&&rect.top>=0&&rect.bottom<=innerHeight-16;
-    storyBar.hidden=Boolean(blocked||!primaryStoryAction||visible);
+    storyBar.hidden=Boolean(blocked||!primaryStoryAction||primaryStoryAction.disabled||visible);
     if(primaryStoryAction){const button=storyBar.querySelector('button');button.textContent=primaryStoryAction.textContent;button.disabled=primaryStoryAction.disabled;}
   });
 }
@@ -672,6 +673,68 @@ function renderStoryBeat({ room, location, status, frame, kicker, title, text, a
   });
 }
 
+// Keep the instrument, the character and the player's reply in one comic panel.
+function practiceScene({speaker='Мая',mount,voice,...beat}) {
+  renderStoryBeat({...beat,voice:`<b>${speaker}</b> ${voice}`,onReady(){
+    comicIntro.classList.add('practice-scene');
+    const panel=comicIntro.querySelector('.story-beat-panel');
+    const action=panel.querySelector('[data-story-action]');
+    const desk=document.createElement('section');
+    desk.className='practice-desk';
+    desk.setAttribute('aria-label',beat.title);
+    const instrument=document.createElement('div');
+    desk.append(instrument,action);
+    panel.append(desk);
+    mount(instrument,rememberTrial,action);
+    if(!matchMedia('(max-width: 760px)').matches)panel.scrollIntoView({block:'nearest'});
+  }});
+}
+
+const trialPrefix='Пробная плата / ';
+function rememberTrial(topic,note){
+  const title=trialPrefix+topic;
+  if(state.journal.some(entry=>entry.title===title))return;
+  appendJournal(title,note);
+  saveGame();
+}
+
+function showTrialNotes(index){
+  const notes=state.journal.filter(entry=>entry.title.startsWith(trialPrefix));
+  $('trial-notes').hidden=index>2||!notes.length;
+  $('trial-notes').open=false;
+  $('trial-notes-list').replaceChildren(...notes.map(entry=>{
+    const li=document.createElement('li');
+    li.textContent=entry.text;
+    return li;
+  }));
+}
+
+function renderExperiment(){
+  const page=electricitySchool.snapshot().solved.findIndex(value=>!value);
+  if(page<0)return renderWorkshop();
+  const item=experiments[page];
+  practiceScene({
+    room:'workshop',location:'МАСТЕРСКАЯ · 08:55',status:'НА СВЯЗИ МАЯ',
+    kicker:'ДЕЛО 001 / ПЕРЕД СБОРКОЙ',caption:`ПРОБНАЯ ПЛАТА · ${page+1} / ${experiments.length}`,
+    frame:item.frame,title:item.title,text:item.text,voice:item.voice,
+    actionLabel:item.next+' →',
+    action(){
+      if(!electricitySchool.snapshot().solved[page])return;
+      if(electricitySchool.isComplete())openWorkbench(0);
+      else renderWorkshop();
+    },
+    mount(root,remember,action){
+      action.disabled=true;
+      mountExperiment(root,{page,school:electricitySchool,solved(note){
+        remember(item.title,note);
+        action.disabled=false;
+        action.focus({preventScroll:true});
+        action.scrollIntoView({block:'nearest'});
+      }});
+    },
+  });
+}
+
 function objectCard({ icon, title, detail, label, action }) {
   const object = $('scene-object');
   object.className = 'scene-object clickable-object';
@@ -740,15 +803,15 @@ function inspectPanel() {
 function renderWorkshop() {
   if(!state.completed.has(0)&&!state.inspectedResistor&&!diagnosisComplete(state.caseOne))return renderDiagnosis();
   if(state.completed.has(0)&&!state.caseOne.transferDone){
-    renderStoryBeat({room:'workshop',location:'МАСТЕРСКАЯ · 09:04',status:'НОВОЕ УСЛОВИЕ',frame:'restored',kicker:'ЭПИЗОД 01 / ПРОВЕРЬ ПОНИМАНИЕ',title:'Другой контакт. Тот же маяк.',text:'Для следующего устройства нужен D12. Перенеси цепь на этот выход и исправь связь кода с платой. Свет и темнота должны остаться по 500 мс.',actionLabel:'Испытать маяк на D12 →',action:()=>openWorkbench(0,{mode:'transfer'}),voice:'«Схема уже работает. Теперь проверь, какие два места связывают программу с физическим выводом. Готовую схему повторять не придётся».'});return;
+    renderStoryBeat({room:'workshop',location:'МАСТЕРСКАЯ · 09:04',status:'ПЕРВЫЙ СВЕТ',frame:'restored',kicker:'ДЕЛО 001 / ПЕРЕНОС СИГНАЛА',title:'Маяк ожил!',text:'Саша выходит на связь. Для следующего устройства нужно перенести сигнал на D12. Время вспышки и паузы должно остаться прежним, по 500 мс.',actionLabel:'Испытать маяк на D12 →',action:()=>openWorkbench(0,{mode:'transfer'}),voice:'«Помнишь, на пробной плате D12 молчал? Подумай, как заставить программу управлять этим выходом. Я проверю ритм на приёмнике».'});return;
   }
   if (state.completed.has(0)) {
     renderStoryBeat({ room: 'workshop', location: 'МАСТЕРСКАЯ · 09:05', status: 'ЦЕПЬ ВОССТАНОВЛЕНА', frame: 'restored', kicker: 'ЭПИЗОД 01 / РЕЗУЛЬТАТ', title: 'Первый свет. Получилось!', text: 'Маяк на D12 снова работает. Светодиод горит полсекунды и столько же остаётся погашенным.', extra: '<section class="transfer-review" aria-label="Самопроверка после ремонта"></section>', onReady: () => studyTools.offerReview('001', document.querySelector('.transfer-review')), actionLabel: 'Идти в серверную →', action: () => enterRoom('server'), voice: '«Цепь работает. Теперь проверим, каким ритмом маяк отправляет пакеты».' });
     return;
   }
   if (state.tookResistor) {
-    const needsLesson=!electricitySchool.isComplete();
-    renderStoryBeat({ room: 'workshop', location: 'МАСТЕРСКАЯ · 08:55', status: 'ДЕТАЛЬ В ИНВЕНТАРЕ', frame: 'taken', kicker: 'ЭПИЗОД 01 / СБОРКА', title: needsLesson?'Почему маяк не светится?':'Деталь у тебя. Можно собирать.', text: needsLesson?'Резистор 220 Ом получен. Перед ремонтом проверь четыре гипотезы: куда идёт ток, как включить LED, зачем сопротивление и какой контакт слушает программу.':'Теперь восстанови замкнутый путь тока и выбери соединения сама. Программа уже готова: нужно вернуть ей работающий светодиод.', actionLabel: needsLesson?'Разобраться вместе с Маей →':'Открыть верстак →', action: () => openWorkbench(0), voice: needsLesson?'«Готовый список проводов легко повторить. Но я хочу, чтобы ты могла объяснить каждое соединение. Здесь можно ошибаться и проверять свои идеи».':'«Резистор можно поставить и перед LED, и после него. Важно, чтобы ток проходил через оба компонента».' });
+    if(!electricitySchool.isComplete())return renderExperiment();
+    renderStoryBeat({room:'workshop',location:'МАСТЕРСКАЯ · 08:59',status:'ДЕТАЛЬ В ИНВЕНТАРЕ',frame:'taken',kicker:'ЭПИЗОД 01 / СБОРКА',title:'Пора вернуть свет маяку.',text:'Программа уже на плате. Рядом лежат провода, светодиод и резистор 220 Ом.',actionLabel:'Открыть верстак →',action:()=>openWorkbench(0),voice:'«Помнишь, как мы проверяли запасную плату? Теперь собери цепь маяка и убедись, что вспышки повторяются».'});
   } else if (state.inspectedResistor) {
     renderStoryBeat({ room: 'workshop', location: 'МАСТЕРСКАЯ · 08:53', status: 'РЕЗИСТОР НАЙДЕН', frame: 'resistor', kicker: 'ЭПИЗОД 01 / ДЕТАЛЬ', title: 'Маленькая деталь с важной задачей.', text: 'Под журналом лежит резистор 220 Ом. Он ограничивает ток и защищает светодиод от перегрузки.', actionLabel: 'Взять резистор →', action: takeResistor, voice: '«Резистор — не украшение. В цепи он должен стоять последовательно со светодиодом».' });
   } else {
@@ -795,7 +858,7 @@ function renderServer() {
   if (state.completed.has(1)) {
     renderStoryBeat({ room: 'server', location: 'СЕРВЕРНАЯ · 09:18', status: 'РИТМ ВОССТАНОВЛЕН', frame: 'rhythm', kicker: 'ЭПИЗОД 02 / РЕЗУЛЬТАТ', title: 'Маяк снова отвечает.', text: 'Пакеты идут ровно. Осталась финальная проверка: сможет ли устройство реагировать на входной сигнал.', actionLabel: 'Открыть крышу →', action: () => enterRoom('roof'), voice: '«Ритм чистый. Осталось проверить условие if/else на настоящей кнопке».' });
   } else if (state.inspectedServer) {
-    renderStoryBeat({ room: 'server', location: 'СЕРВЕРНАЯ · 09:10', status: 'НУЖЕН НОВЫЙ РИТМ', frame: 'signal', kicker: 'ЭПИЗОД 02 / ПЕРЕМЕННАЯ', title: 'Посмотри на расстояния между импульсами.', text: 'Поставь 250 миллисекунд в переменную pauseMs и используй её в обеих командах delay — свет и темнота должны быть одинаковыми.', actionLabel: 'Настроить ритм в коде →', action: () => openWorkbench(1), voice: '«Переменная — это подписанная коробка со значением. Одно имя управляет двумя паузами».' });
+    practiceScene({room:'server',location:'СЕРВЕРНАЯ · 09:10',status:'НУЖЕН НОВЫЙ РИТМ',frame:'signal',kicker:'ДЕЛО 001 / СЕРВЕРНАЯ',title:'Две вспышки за секунду',text:'Саша накладывает запись маяка на сигнал, который ждёт приёмник. Свет и темнота должны длиться поровну.',speaker:'Саша',voice:'Попробуй изменить pauseMs на пробной плате. За одну секунду нам нужны два полных цикла. Когда линии совпадут, перенеси своё значение в программу маяка.',actionLabel:'Настроить ритм в коде →',action:()=>openWorkbench(1),mount:mountRhythm});
   } else {
     renderStoryBeat({ room: 'server', location: 'СЕРВЕРНАЯ · 09:07', status: 'РИТМ СБОИТ', frame: 'server', kicker: 'ЭПИЗОД 02 / СЛУШАЙ СИГНАЛ', title: 'Сигнал есть, но пакеты идут слишком редко.', text: 'После сборки LED светится 500 мс и столько же остаётся погашенным. Приёмнику нужны более короткие интервалы. Оператор показывает требуемый ритм.', actionLabel: 'Рассмотреть сигнал →', action: inspectServer, voice: '«Я вижу импульсы. Давай измерим их, прежде чем менять программу».' });
   }
@@ -810,7 +873,7 @@ function renderRoof() {
   if (state.final) {
     renderStoryBeat({ room: 'roof', location: 'КРЫША · 09:31', status: 'ДЕЛО ЗАКРЫТО', frame: 'final', kicker: 'ЭПИЗОД 03 / ФИНАЛ', title: 'Сигнал снова виден всему городу.', text: 'Маяк передаёт чистую последовательность. Ты научилась читать цепь, задавать значения и заставлять программу выбирать действие.', actionLabel: 'Открыть новое дело →', action: completeCurrentCase, voice: '«Комиссия увидит работающий маяк. Дело закрыто».', extra: renderSkillSummary() });
   } else if (state.inspectedButton) {
-    renderStoryBeat({ room: 'roof', location: 'КРЫША · 09:25', status: 'НУЖНА РЕАКЦИЯ', frame: 'button', kicker: 'ЭПИЗОД 03 / УСЛОВИЕ', title: 'Нажатие есть. Нужна реакция.', text: 'Вход D2 сообщает о нажатии, а выход с номером ledPin управляет светом. Сверь его значение с сохранённой цепью. Программа должна выбрать ветку if/else.', actionLabel: 'Открыть финальный верстак →', action: () => openWorkbench(2), voice: '«Проверь обе ситуации: отпущена и нажата. Свет должен загораться только по условию».' });
+    practiceScene({room:'roof',location:'КРЫША · 09:25',status:'НУЖНА РЕАКЦИЯ',frame:'button',kicker:'ДЕЛО 001 / КРЫША',title:'Щелчок есть, света нет',text:'Кнопка запуска подключена к входу D2 на пробной плате. Мая выводит на экран фрагмент программы.',voice:'Нажми и отпусти кнопку. Я подсвечу строку, которую выполняет контроллер. Почему свет не загорается ни в одном положении?',actionLabel:'Открыть финальный верстак →',action:()=>openWorkbench(2),mount:mountButton});
   } else {
     renderStoryBeat({ room: 'roof', location: 'КРЫША · 09:23', status: 'ФИНАЛЬНАЯ ПРОВЕРКА', frame: 'roof', kicker: 'ЭПИЗОД 03 / РЕШЕНИЕ', title: 'Один импульс отделяет систему от запуска.', text: 'У маяка появилась кнопка. Свет должен загораться только в момент нажатия — иначе комиссия сочтёт систему неисправной.', actionLabel: 'Осмотреть кнопку →', action: inspectButton, voice: '«Нам нужен свет именно по нажатию. Посмотри на вход контроллера».' });
   }
@@ -936,11 +999,12 @@ function enterRoom(room) {
 function openWorkbench(index, options = {mode:'repair'}) {
   if(index===0&&state.activeCase==='001'&&!state.completed.has(0)&&!electricitySchool.isComplete()){
     state.view='story';saveGame();
-    electricitySchool.open({onComplete:()=>openWorkbench(index,options)});
+    renderExperiment();
     return;
   }
   sceneGate.cancel();
   state.view = 'workbench'; state.workbenchIndex = index; state.workbenchMode = options.mode || 'repair';
+  showTrialNotes(index);
   saveGame();
   const objectives = ['Собери первую цепь и верни сигнал', 'Настрой ритм пакетов через переменную', 'Сделай маяк реагирующим на кнопку', options.mode === 'observe' ? 'Запусти исходную программу и запиши две серии' : 'Верни третью вспышку и проверь две серии', 'Собери список световых сигналов', 'Вынеси повторяющееся действие в функцию','Подключи датчик и настрой включение при 35 °C','Проверь перегрев и кнопку как независимые причины тревоги'];
   const activeWorkshop = window.nexoraWorkshop;
@@ -1150,6 +1214,9 @@ $('inspect-object').onclick = inspectPanel;
 $('return-quest').onclick = () => { state.view = 'story'; if (workbenchWaitTimer) { clearInterval(workbenchWaitTimer); workbenchWaitTimer = null; } window.nexoraWorkshop?.close?.(); document.body.classList.remove('workbench-open'); renderRoom(); };
 $('progress-settings').onclick=()=>showResetDialog();
 $('electricity-open').onclick=()=>electricitySchool.open();
+$('electricity-school').addEventListener('close',()=>{
+  if(state.activeCase==='001'&&state.room==='workshop'&&state.view==='story'&&comicIntro.querySelector('[data-experiment]'))renderWorkshop();
+});
 $('close-reset').onclick=()=>$('reset-modal').close();
 $('confirm-reset-all').onclick=()=>{$('reset-modal').close();resetCase();};
 $('cancel-reset-all').onclick=()=>{$('reset-all-confirm').hidden=true;};
