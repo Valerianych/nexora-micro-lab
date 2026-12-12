@@ -1,3 +1,5 @@
+import {wireFlow} from '../wire-flow.js';
+
 export function bindWire(select){
   const one=selector=>document.querySelector(selector);
   const device=one('.device');
@@ -34,6 +36,9 @@ export function bindWire(select){
     }
     one('#plug-pin').style.display=selected&&!drag?'none':'';
     one('#wire-shape').setAttribute('d',shape);
+    const flow=one('#beacon-current');
+    flow.replaceChildren();
+    if(selected&&!drag)flow.append(wireFlow(one('#wire-shape')),wireFlow(one('#leg')));
   }
   const plug=one('#plug');
   function touchedPort(event){

@@ -9,6 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 32'%3E%3Crect width='36' height='32' rx='8' fill='%230b131e'/%3E%3Cpath d='M1 22h7V5h4l12 22h4V10h7' fill='none' stroke='%23d2f675' stroke-width='3'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="circuit.css">
   <link rel="stylesheet" href="beacon.css?v=20261212">
+  <link rel="stylesheet" href="../wire-flow.css?v=20261212-1">
 </head>
 <body data-stage="connect">
 <main>
@@ -60,6 +61,7 @@
           <use href="#wire-shape" stroke="#a12f29" stroke-width="8" fill="none" stroke-linecap="round"/>
           <use href="#wire-shape" y="-1" stroke="#ff674e" stroke-width="5.5" fill="none" stroke-linecap="round"/>
           <use href="#wire-shape" y="-2" stroke="#ffab78" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".8"/>
+          <g id="beacon-current"></g>
           <g id="plug">
             <rect x="-12" y="-22" width="48" height="44" fill="transparent"/>
             <rect id="plug-pin" x="-14" y="-2.5" width="17" height="5" rx="1" fill="url(#metal)"/>
@@ -112,6 +114,6 @@
     <button type="button" id="again">Пройти ещё раз</button>
   </div>
 </dialog>
-<script type="module" src="beacon.js" onerror="document.getElementById('question').textContent='Не удалось загрузить схему. Открой ссылку в браузере и обнови страницу.'"></script>
+<script type="module" src="beacon.js?v=20261212-1" onerror="document.getElementById('question').textContent='Не удалось загрузить схему. Открой ссылку в браузере и обнови страницу.'"></script>
 </body>
 </html>

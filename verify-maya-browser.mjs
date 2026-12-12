@@ -98,6 +98,22 @@ async function verify(width){
     await el('#feedback.success').waitFor({timeout:20000});
     assert.equal(compilerRequests,0,'the first sketch runs with no compiler downloads');
     await line('Есть нужный сигнал');
+    await page.waitForFunction(()=>!document.querySelector('.led-readout.lit')&&!document.querySelector('#wires.has-current'));
+    await page.waitForFunction(()=>document.querySelector('.led-readout.lit')&&document.querySelector('#wires.has-current'));
+    const arrows=await page.evaluate(async()=>{
+      const flows=[...document.querySelectorAll('#wires .wire-flow')];
+      const arrow=flows[0].querySelector('.flow-arrow');
+      const getDistance=()=>getComputedStyle(arrow).offsetDistance;
+      const first=getDistance();
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      return {
+        moving:first!==getDistance(),
+        matches:flows.every(g=>getComputedStyle(g).display!=='none'&&getComputedStyle(g).pointerEvents==='none'&&
+          g.querySelector('.flow-rail').getAttribute('d')===g.parentElement.querySelector('.wire-visible').getAttribute('d')),
+        count:flows.length
+      };
+    });
+    assert.deepEqual(arrows,{moving:width!==320,matches:true,count:3});
     await shot('signal');
     if(mobile)assert.ok(await page.evaluate(()=>{
       const led=document.querySelector('[data-part="led"]').getBoundingClientRect();
@@ -105,6 +121,7 @@ async function verify(width){
       return led.left>=board.left&&led.right<=board.right&&led.bottom<=innerHeight;
     }),'the external LED is in view after starting on a phone');
     await tap(el('#stop'));await line('замкнута');
+    assert.equal(await el('#wires .wire-flow:visible').count(),0);
     if(!mobile){
       if(server){
         // Simulate the Pages outage we saw on the first cold compiler load.

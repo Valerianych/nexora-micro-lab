@@ -1,5 +1,6 @@
 import '@wokwi/elements/dist/esm/arduino-uno-element.js';
 import {tracePath} from '../signal-diagnostics.js';
+import {wireFlow} from '../wire-flow.js';
 import {hex, registers} from './signals.js';
 
 export const byId = id => document.getElementById(id);
@@ -16,6 +17,8 @@ resize();
 export function moveWire(pin) {
   const x = 23 + uno.pinInfo.find(item => item.name === String(pin)).x * 1.28;
   byId('wire-path').setAttribute('d','M'+x+' 68 V52 Q'+x+' 38 '+(x+17)+' 38 H343 C369 38 354 60 390 60 H411');
+  byId('lab-current').replaceChildren(wireFlow(byId('wire-path')),wireFlow(byId('return-path'),-1));
+  byId('anode-current').replaceChildren(wireFlow(byId('anode-path')));
   label.setAttribute('x',x);
   label.textContent = 'D' + pin;
   byId('led-name').textContent = 'LED · D' + pin;

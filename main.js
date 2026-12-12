@@ -8,6 +8,8 @@ import {mountMaya} from './maya.js';
 import {signalDiagnosis,signalHintRange,pinName,tracePath,createExpectedTrace} from './signal-diagnostics.js';
 import {mountMultimeter} from './multimeter.js';
 import {enableWireDrag,wirePath} from './wire-drag.js';
+import {ledCurrentRoute} from './led-current.js';
+import {wireFlow} from './wire-flow.js';
 import {openEspWorkshop,closeEspWorkshop,resetEspProgress,isEspOpen,getEspState,runEsp,stopEsp,checkEspWorkbench} from './esp-workbench.js';
 import {missions} from './lessons.js';
 import {capstoneScaffold} from './career-cases.js';
@@ -279,7 +281,28 @@ function updateTrace(now){
   }
 }
 function log(text){$('console').textContent=text;}
-function setLight(data){parts.get('led').element.value=data.led;parts.get('uno').element.led13=data.led13;badge.textContent='Светодиод: '+(data.led?'включён':'выключен');badge.classList.toggle('lit',data.led);}
+let currentPressed=null,lightOn=false,buttonHeld=false;
+function displayCurrent(){
+  if(lightOn&&currentPressed!==buttonHeld){
+    currentPressed=buttonHeld;
+    const directions=ledCurrentRoute(wires,buttonHeld,breadboard);
+    svg.querySelectorAll('.wire-group').forEach((group,i)=>{
+      group.querySelector('.wire-flow')?.remove();
+      if(directions[i])group.append(wireFlow(group.querySelector('.wire-visible'),directions[i]));
+    });
+  }
+  svg.classList.toggle('has-current',lightOn&&!!svg.querySelector('.wire-flow'));
+}
+function setLight(data){
+  parts.get('led').element.value=data.led;
+  parts.get('uno').element.led13=data.led13;
+  badge.textContent='Светодиод: '+(data.led?'включён':'выключен');
+  badge.classList.toggle('lit',data.led);
+  if(lightOn!==data.led||buttonHeld!==!!data.pressed){
+    lightOn=data.led;buttonHeld=!!data.pressed;
+    displayCurrent();
+  }
+}
 
 for(const spec of partSpecs){
  const part=make('div',{className:'part'});part.dataset.part=spec.id;part.style.left=spec.x+'px';part.style.top=spec.y+'px';part.style.width=spec.w+'px';
@@ -467,7 +490,7 @@ function drawWires(){
     const group=document.createElementNS('http://www.w3.org/2000/svg','g');
     group.setAttribute('class','wire-group'+(selectedWire===w?' is-selected':''));
     group.setAttribute('role','button');group.setAttribute('tabindex','0');group.setAttribute('aria-label','Выбрать провод '+wireLabel(w));group.setAttribute('aria-pressed',String(selectedWire===w));
-    const d=wirePath(x1,y1,x2,y2);
+    const d=wirePath(x1,y1,x2,y2,w.a,w.b);
     for(const [cls,stroke] of [['wire-visible',w.color],['wire-hit','transparent']]){
       const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('class',cls);path.setAttribute('d',d);path.setAttribute('stroke',stroke);group.append(path);
     }
@@ -481,6 +504,8 @@ function drawWires(){
     };
     svg.append(group);
   }
+  currentPressed=null;
+  displayCurrent();
 }
 function renderWires(){
   meter.close();

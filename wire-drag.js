@@ -1,7 +1,21 @@
 // Coordinates stay local to the same scrollable stage as the finished wires.
-export function wirePath(x1,y1,x2,y2){
+export function wirePath(x1,y1,x2,y2,from,to){
   const middle=(x1+x2)/2;
-  return `M ${x1},${y1} C ${middle},${y1} ${middle},${y2} ${x2},${y2}`;
+  // Leave the two closely spaced LED legs on opposite sides, regardless
+  // of which end was drawn first. Avoid running along the Uno header at GND.
+  function tangent(pin,x,y,other,otherX,otherY){
+    const dx=otherX-x,dy=otherY-y;
+    if(other==='led:A'&&dx>65&&dy>60&&pin?.startsWith('r:'))return [middle,y+Math.min(34,dy*.31)];
+    if(pin==='led:A'&&dx<-65){
+      const rise=Math.min(155,Math.max(82,160-Math.abs(dy)*.7));
+      return [x+Math.min(-dx*.5,156),y+(dy>30?rise:-rise)];
+    }
+    if(pin==='led:C'&&dx<-45)return [x-Math.min(-dx*.42,92),y+(dy>=0?62:-62)];
+    if(pin==='uno:GND.2'&&dx>60&&dy<-24)return [x+Math.min(dx*.35,100),y-Math.min(104,-dy*.8)];
+    return [middle,y];
+  }
+  const first=tangent(from,x1,y1,to,x2,y2),last=tangent(to,x2,y2,from,x1,y1);
+  return `M ${x1},${y1} C ${first} ${last} ${x2},${y2}`;
 }
 
 export function enableWireDrag({board,stage,svg,pins,enabled,color,start,finish,tap}){
@@ -44,7 +58,7 @@ export function enableWireDrag({board,stage,svg,pins,enabled,color,start,finish,
       target?.btn.classList.add('wire-target');
     }
     drag.target=target;
-    preview.setAttribute('d',wirePath(source.x-area.left,source.y-area.top,(target?.x??x)-area.left,(target?.y??y)-area.top));
+    preview.setAttribute('d',wirePath(source.x-area.left,source.y-area.top,(target?.x??x)-area.left,(target?.y??y)-area.top,from,target?.id));
     if(!preview.isConnected)svg.append(preview);
     // Hold near an edge to reveal off-screen contacts. Stop when one is in reach.
     if(inside&&!target){

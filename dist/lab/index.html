@@ -7,6 +7,7 @@
   <title>Световой пароль · Практикум Arduino · Нексора</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 32'%3E%3Crect width='36' height='32' rx='8' fill='%230b131e'/%3E%3Cpath d='M1 22h7V5h4l12 22h4V10h7' fill='none' stroke='%23d2f675' stroke-width='3'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="../wire-flow.css?v=20261212-1">
 </head>
 <body data-lesson="loop">
 <header><div class="wrap bar">
@@ -64,11 +65,12 @@
             </defs>
             <g stroke-linecap="round" fill="none">
               <path d="M240 301V310Q240 321 251 321H543Q562 321 562 302V221" stroke="#7193ae" stroke-width="9"/>
-              <path d="M240 301V310Q240 321 251 321H543Q562 321 562 302V221" stroke="#111826" stroke-width="6"/>
+              <path id="return-path" d="M240 301V310Q240 321 251 321H543Q562 321 562 302V221" stroke="#111826" stroke-width="6"/>
               <path d="M390 60H489" stroke="#b3c5d5" stroke-width="4"/>
               <use href="#wire-path" stroke="#571c1b" stroke-width="10"/>
               <use href="#wire-path" stroke="#fe654e" stroke-width="7"/>
               <use href="#wire-path" stroke="#ffb58f" stroke-width="1.7" y="-2"/>
+              <g id="lab-current"></g>
             </g>
             <g transform="translate(408 49)">
               <rect width="79" height="22" rx="8" fill="url(#ceramic)"/>
@@ -79,7 +81,9 @@
             </g>
             <g transform="translate(548 170)">
               <circle r="91" fill="url(#glow)" class="light"/>
-              <path d="M-61 -110H-58Q-45 -110 -45 -97V42Q-45 56 -31 56H-12V22M14 56V22" stroke="#c1d3df" stroke-width="4" fill="none" stroke-linejoin="round"/>
+              <path id="anode-path" d="M-61 -110H-58Q-45 -110 -45 -97V42Q-45 56 -31 56H-12V22" stroke="#c1d3df" stroke-width="4" fill="none" stroke-linejoin="round"/>
+              <path d="M14 56V22" stroke="#c1d3df" stroke-width="4"/>
+              <g id="anode-current"></g>
               <path d="M-30 20V-9A30 30 0 0 1 30-9V20Z" fill="url(#glass)" stroke="#77c983" stroke-width="1.5"/>
               <path d="M-12 21V-7H-7M14 21V-12H0V-2H14" stroke="#112f1a" opacity=".45" stroke-width="5" fill="none"/>
               <path class="light" d="M-30 20V-9A30 30 0 0 1 30-9V20Z" fill="url(#shine)"/>
@@ -133,6 +137,6 @@
   <h2 id="modal-title"></h2>
   <div id="content"></div>
 </dialog>
-<script type="module" src="app.js?v=20261212-1"></script>
+<script type="module" src="app.js?v=20261212-2"></script>
 </body>
 </html>

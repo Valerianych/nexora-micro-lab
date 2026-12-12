@@ -1,0 +1,21 @@
+/* Conventional current. A dark rim keeps the arrows legible on every wire colour. */
+.wire-flow{display:none;pointer-events:none}
+.wire-flow *{pointer-events:none}
+#sim-main .part-title{position:relative;z-index:4;background:#f9fbfdea;border-radius:4px}
+#wires.has-current .wire-flow,#assembly.lit .wire-flow,body.lit .device .wire-flow{display:inline}
+:is(#wires,#assembly,.device) .wire-flow path{fill:none;stroke-linecap:round;stroke-linejoin:round;filter:none}
+:is(#wires,#assembly,.device) .wire-flow .flow-rail{stroke:#ffbe28;stroke-opacity:.33;stroke-width:9px}
+:is(#wires,#assembly,.device) .wire-flow .flow-tail{stroke:#fff4ab;stroke-width:2.6px}
+:is(#wires,#assembly,.device) .wire-flow .flow-tip{fill:#fff267;stroke:#7a400c;stroke-width:1.35px}
+.flow-arrow{
+  offset-path:var(--route);offset-rotate:auto;offset-anchor:0 0;
+  animation:wire-travel var(--speed) linear infinite;
+}
+.wire-flow[data-direction=reverse] .flow-arrow{offset-rotate:reverse;animation-direction:reverse}
+@keyframes wire-travel{from{offset-distance:0%}to{offset-distance:100%}}
+#assembly.current-frozen .flow-arrow{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.flow-arrow{animation-play-state:paused}}
+@supports not (offset-path:path("M0 0L1 1")){
+  .flow-arrow{display:none}
+  :is(#wires,#assembly,.device) .wire-flow .flow-rail{stroke:#ffdb34;stroke-opacity:1;stroke-width:4px;stroke-dasharray:5 20}
+}

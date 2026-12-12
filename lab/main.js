@@ -26,6 +26,7 @@ function stop(clear=true) {
   cancelAnimationFrame(frame);
   sim=null;
   paused=false;
+  $('assembly').classList.toggle('current-frozen',!clear);
   $('run').classList.remove('active');
   $('run').textContent='Запустить';
   $('pause').disabled=true;
@@ -165,6 +166,7 @@ $('run').onclick=()=>{
 $('pause').onclick=()=>{
   if (!sim) return;
   paused=!paused;
+  $('assembly').classList.toggle('current-frozen',paused);
   $('pause').textContent=paused?'Продолжить':'Пауза';
   if (paused) {
     cancelAnimationFrame(frame);

@@ -64,6 +64,8 @@ try {
     await el('message').filter({hasText:'Вспышек в серии — 2'}).waitFor();
     assert.ok(await el('next').isHidden());
     await freeze('lit',2.15);
+    assert.equal(await page.locator('#assembly .wire-flow:visible').count(),3);
+    assert.equal(await page.locator('#assembly .flow-arrow').first().evaluate(n=>getComputedStyle(n).animationPlayState),'paused');
     await grab('loop');
     await click('pause');
     await edit(lessons[0].code.replace('i < 2','i < 3'));
@@ -80,6 +82,7 @@ try {
     assert.equal(await el('ddr').locator('td').last().innerText(),'0x20');
     assert.equal(await el('port').locator('td').last().innerText(),'0x20');
     assert.equal(await el('assembly').evaluate(n=>n.classList.contains('lit')),false);
+    assert.equal(await page.locator('#assembly .wire-flow:visible').count(),0);
     await grab('port');
     await click('pause');
     await el('port').locator('td').last().filter({hasText:'0x00'}).waitFor();

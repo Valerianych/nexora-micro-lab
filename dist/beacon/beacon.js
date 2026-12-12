@@ -1,4 +1,4 @@
-import {bindWire} from './wire.js';
+import {bindWire} from './wire.js?v=20261212-1';
 import trials from './trials.js';
 
 const one = selector => document.querySelector(selector);

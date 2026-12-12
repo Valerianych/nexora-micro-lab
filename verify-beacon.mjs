@@ -52,8 +52,10 @@ try {
     await inView('[data-pin=d13]');
     await pin('d13').tap();
     await inView('#move');
+    assert.equal(await get('#beacon-current .wire-flow:visible').count(),2);
     await get('#move').tap();
     await stage('probe');
+    assert.equal(await get('#beacon-current .wire-flow:visible').count(),0);
     const order = width % 2 ? ['d12','d13'] : ['d13','d12'];
     await pin(order[0]).tap();
     assert.ok(await get('#diagnose').isHidden());

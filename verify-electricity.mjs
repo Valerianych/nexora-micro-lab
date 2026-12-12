@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {electricityExperiments,normalizeElectricity,observeElectricity,hasElectricityEvidence} from './electricity-model.js';
 import {inspectCircuit} from './engine.js';
+import {ledCurrentRoute} from './led-current.js';
 import {readProgress,writeProgress} from './progress.js';
 import {experiments,rhythmPath} from './story-practice.js';
 
@@ -51,6 +52,30 @@ assert.deepEqual(normalizeElectricity(readProgress(storage).electricity),partial
 assert.equal(readProgress(storage).workshop.drafts[0].code,'student draft');
 
 const wire=(a,b)=>({a,b});
+const returnWire=wire('led:C','uno:GND.2');
+const normal=[wire('uno:13','r:1'),wire('r:2','led:A'),returnWire];
+for(const mask of [0,1,2,3,4,5,6,7]){
+  const reversed=normal.map(({a,b},i)=>mask&(1<<i)?wire(b,a):wire(a,b));
+  assert.deepEqual(ledCurrentRoute(reversed),normal.map((_,i)=>mask&(1<<i)?-1:1));
+}
+assert.deepEqual(ledCurrentRoute([wire('uno:12','led:A'),wire('r:2','led:C'),wire('r:1','uno:GND.3')]),[1,-1,1]);
+assert.deepEqual(ledCurrentRoute([wire('uno:5V','r:2'),wire('r:1','led:A'),returnWire]),[1,1,1]);
+assert.deepEqual(ledCurrentRoute([...normal,wire('r:2','button:1.r'),wire('uno:2','button:2.l')]),[1,1,1,0,0]);
+const viaBoard=[wire('uno:13','bb:a1'),wire('r:1','bb:e1'),normal[1],returnWire,wire('bb:b1','bb:c1')];
+assert.deepEqual(ledCurrentRoute(viaBoard,false,true),[1,-1,1,1,0]);
+assert.deepEqual(ledCurrentRoute(viaBoard),[0,0,0,0,0]);
+const switched=[normal[0],wire('r:2','button:1.l'),wire('button:2.r','led:A'),returnWire];
+assert.deepEqual(ledCurrentRoute(switched),[0,0,0,0]);
+assert.deepEqual(ledCurrentRoute(switched,true),[1,1,1,1]);
+for(const invalid of [
+  normal.slice(0,2),
+  [normal[0],wire('r:2','led:C'),wire('led:A','uno:GND.2')],
+  [...normal,wire('uno:5V','uno:GND.2')],
+  [...normal,wire('r:1','r:2')],
+  [...normal,wire('led:A','led:C')],
+  [wire('uno:13','led:A'),returnWire],
+])assert.deepEqual(ledCurrentRoute(invalid),invalid.map(()=>0));
+console.log('PASS current follows live LED wiring in either drawing direction, through button and breadboard, excluding dead ends and invalid circuits.');
 for(const circuit of [
   [wire('uno:13','r:1'),wire('r:2','led:A'),wire('led:C','uno:GND.2')],
   [wire('uno:13','led:A'),wire('led:C','r:2'),wire('r:1','uno:GND.3')],
