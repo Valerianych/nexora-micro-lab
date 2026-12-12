@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b131e">
+  <meta name="description" content="Подключи маяк к Arduino, сравни два сигнала и исправь одну строку программы.">
+  <title>Первый ремонт · Нексора</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 32'%3E%3Crect width='36' height='32' rx='8' fill='%230b131e'/%3E%3Cpath d='M1 22h7V5h4l12 22h4V10h7' fill='none' stroke='%23d2f675' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="circuit.css">
+  <link rel="stylesheet" href="beacon.css">
+</head>
+<body data-stage="connect">
+<main>
+  <div class="scene" aria-hidden="true"><div class="art"></div></div>
+  <header>
+    <div class="brand"><svg width="35" height="32" viewBox="0 0 36 32" fill="none" aria-hidden="true"><path d="M1 22h7V5h4l12 22h4V10h7" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round"/></svg>Нексора</div>
+    <div class="chapter"><div><b id="stage">Подключение</b> <span id="number">1 из 3</span></div><i aria-hidden="true"></i></div>
+  </header>
+  <section class="story" aria-labelledby="headline">
+    <div class="microlabel" id="status">08:42 · Мастерская</div>
+    <div aria-live="polite" aria-atomic="true">
+      <h1 id="headline" tabindex="-1">Маяк погас</h1>
+      <p class="copy" id="description">Красный провод выпал. В коде указан номер контакта, куда его нужно вернуть.</p>
+    </div>
+    <div id="clue">
+      <div class="example">
+        <code><span>int</span> ledPin = <b>13</b>;</code>
+        <button id="hint" type="button" aria-expanded="false" aria-controls="explain">Что такое ledPin?</button>
+      </div>
+      <p id="explain" hidden>В ledPin хранится номер выхода. Число 13 означает контакт D13. Нажми на него на плате.</p>
+    </div>
+  </section>
+  <section class="desk" aria-labelledby="question">
+    <div class="shelf">
+      <h2 id="question" aria-live="polite">Загружаем схему…</h2>
+      <button class="restart" type="button" aria-label="Начать сначала"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 3v5h5m-5 0a7.2 7.2 0 1 1 1.1 6.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Сначала</span></button>
+    </div>
+    <noscript>Для работы схемы открой страницу в браузере с включённым JavaScript.</noscript>
+    <div class="panel">
+      <div class="device">
+        <div class="ports" role="group" aria-labelledby="question">
+          <div class="label">Arduino Uno</div>
+          <button type="button" data-pin="5v" aria-pressed="false"><span class="socket"><i></i></span><b>5V</b></button>
+          <button type="button" data-pin="d12" aria-pressed="false"><span class="socket"><i></i></span><b>D12</b></button>
+          <button type="button" data-pin="d13" aria-pressed="false"><span class="socket"><i></i></span><b>D13</b></button>
+        </div>
+        <div class="chain">
+          <div class="resistor"></div>
+          <div class="led"><div class="lamp"></div><span>Маяк</span></div>
+          <div class="ground"><svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 3V11M1 11H19M4 15H16M7 19H13" stroke="#a2b3c3" fill="none" stroke-width="2"/></svg><span>GND</span></div>
+        </div>
+        <svg class="assembly" aria-hidden="true">
+          <defs>
+            <linearGradient id="metal" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#f6f7fa"/><stop offset="1" stop-color="#8293a1"/></linearGradient>
+            <path id="wire-shape"/>
+          </defs>
+          <path id="leg" stroke="#a2b3c3" fill="none" stroke-width="4" stroke-linecap="round"/>
+          <use href="#wire-shape" y="3" stroke="#050c148c" stroke-width="9" fill="none" stroke-linecap="round"/>
+          <use href="#wire-shape" stroke="#a12f29" stroke-width="8" fill="none" stroke-linecap="round"/>
+          <use href="#wire-shape" y="-1" stroke="#ff674e" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+          <use href="#wire-shape" y="-2" stroke="#ffab78" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".8"/>
+          <g id="plug">
+            <rect x="-12" y="-22" width="48" height="44" fill="transparent"/>
+            <rect id="plug-pin" x="-14" y="-2.5" width="17" height="5" rx="1" fill="url(#metal)"/>
+            <rect width="29" height="15" rx="3" y="-7.5" fill="#141d28" stroke="#748197"/>
+            <path d="M6 -6V6M10 -6V6M14 -6V6M18 -6V6" stroke="#404e5d" stroke-width="2.5"/>
+            <path d="M23 -6V6" stroke="#ff674e" stroke-width="3"/>
+          </g>
+        </svg>
+      </div>
+      <div class="scope" aria-live="polite" role="group" aria-label="Сигнал за три секунды">
+        <div class="scope-title"><strong id="trace-label">Свет маяка</strong><span id="reading">Нет сигнала</span></div>
+        <svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path id="trace" d="M0 26H300"/></svg>
+        <div class="second" hidden>
+          <div class="scope-title"><strong id="second-label">D12</strong><span id="second-reading"></span></div>
+          <svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path id="second-trace"/></svg>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="actions">
+    <button class="primary" type="button" id="move" hidden>Перенести на крышу <span aria-hidden="true">→</span></button>
+    <div id="diagnose" hidden>
+      <div class="hypotheses" role="group" aria-labelledby="headline">
+        <button type="button" data-reason="power">На плате пропало питание</button>
+        <button type="button" data-reason="signal">Сигнал идёт на другой контакт</button>
+        <button type="button" data-reason="steady">На D12 постоянно 5 В</button>
+      </div>
+    </div>
+    <form id="edit" hidden>
+      <label class="sketch"><code><span>int</span> ledPin =</code><input id="pin-number" inputmode="numeric" enterkeyhint="go" autocomplete="off" spellcheck="false" aria-label="Номер выхода в программе" aria-describedby="description" value="13"><code>;</code></label>
+      <button class="primary" type="submit">Запустить <span aria-hidden="true">→</span></button>
+    </form>
+    <p id="feedback" role="status" hidden></p>
+    <button id="review" class="primary" type="button" hidden>Разбор ремонта <span aria-hidden="true">→</span></button>
+  </div>
+</main>
+<dialog id="result" aria-labelledby="result-title">
+  <form method="dialog"><button class="close" aria-label="Закрыть" type="submit">×</button></form>
+  <div class="microlabel">Нексора · Дело 01</div>
+  <h2 id="result-title">Маяк снова в работе</h2>
+  <ol class="proof">
+    <li><b>Подключение</b><span id="connections"></span></li>
+    <li><b>Диагностика</b><span id="reason"></span></li>
+    <li><b>Ремонт</b><span id="change"></span></li>
+  </ol>
+  <p>Номер в ledPin должен совпадать с номером контакта, к которому подключён провод. Теперь маяк полсекунды светится и полсекунды не горит.</p>
+  <div class="result-buttons">
+    <button class="primary" id="download" type="button">Скачать программу .ino</button>
+    <button type="button" id="again">Пройти ещё раз</button>
+  </div>
+</dialog>
+<script type="module" src="beacon.js" onerror="document.getElementById('question').textContent='Не удалось загрузить схему. Открой ссылку в браузере и обнови страницу.'"></script>
+</body>
+</html>
