@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {missions} from './lessons.js';
+import {mentorLevel,mentorHint,codePin} from './maya-guidance.js';
+import {ledConnections} from './circuit-labels.js';
+
+const wire=([a,b])=>({a,b});
+const first={mission:0,wires:[],code:missions[0].code};
+const wired={...first,wires:ledConnections.map(wire)};
+const hint=patch=>mentorHint({...first,...patch});
+
+assert.equal(mentorLevel(first),'guide');
+assert.equal(mentorLevel({...first,mode:'transfer'}),'ask');
+assert.equal(mentorLevel({mission:2}),'ask');
+assert.equal(mentorLevel({mission:4}),'request');
+assert.equal(mentorLevel({mission:8,independent:true}),'observe');
+assert.equal(mentorLevel({esp:true,independent:true}),'observe');
+assert.equal(codePin('// ledPin=2;\n /* ledPin=12; */ int ledPin = 13;'),'uno:13');
+assert.equal(codePin('Serial.print("ledPin=2;");'),null);
+assert.equal(hint({}).target,'uno:13');
+assert.equal(hint({selected:'uno:13'}).target,'r');
+assert.equal(hint({selected:'uno:5V'}).pose,'think');
+assert.equal(hint({meter:true}).target,'meter');
+assert.equal(hint({selected:'r:2',wires:wired.wires.slice(0,1)}).target,'led');
+assert.equal(hint({selected:'led:C',wires:wired.wires.slice(0,2)}).target,'uno:GND.2');
+assert.equal(hint(wired).target,'run');
+assert.equal(hint({...wired,running:true}).target,'trace');
+assert.equal(hint({...wired,mode:'transfer'}).target,'uno:12');
+assert.equal(hint({...wired,code:'int ledPin=12;'}).target,'code');
+assert.equal(hint({...wired,guide:{kind:'error',hint:'Измерение',focus:'output',source:'uno:12'}}).explain,'Измерение');
+assert.equal(hint({...wired,compileError:'Проверь скобки'}).explain,'Проверь скобки');
+
+const circuit=(...pairs)=>hint({wires:pairs.map(wire)});
+assert.equal(circuit(['uno:5V','uno:GND.2']).target,'uno:5V');
+assert.equal(circuit(['uno:13','led:A'],['led:C','uno:GND.2']).target,'r');
+assert.equal(circuit(['uno:13','r:2'],['r:1','led:C'],['led:A','uno:GND.2']).target,'led:C');
+assert.equal(circuit(['uno:13','led:A'],['led:C','r:2'],['r:1','uno:GND.2']).target,'run');
+assert.equal(hint({breadboard:true,wires:[['uno:13','bb:a1'],['bb:e1','r:1'],...ledConnections.slice(1)].map(wire)}).target,'run');
+assert.equal(hint({...wired,mission:6}).target,'sensor');
+const independent={...wired,independent:true,selected:'uno:13',compileError:'hidden'};
+assert.deepEqual(mentorHint(independent,'error'),mentorHint({independent:true}));
+assert.deepEqual(wired.wires,ledConnections.map(wire));
+console.log('PASS Maya follows the live sketch, wiring, readings and stage of learning without modifying the circuit.');

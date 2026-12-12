@@ -8,7 +8,7 @@ export function enableWireDrag({board,stage,svg,pins,enabled,color,start,finish,
   const preview=document.createElementNS(svg.namespaceURI,'path');
   preview.setAttribute('class','wire-preview');
   preview.setAttribute('aria-hidden','true');
-  let drag=null,skipClick=null,frame;
+  let drag=null,skipClick=null,touchRelease=null,frame;
 
   function end(commit=false){
     if(!drag)return;
@@ -79,6 +79,7 @@ export function enableWireDrag({board,stage,svg,pins,enabled,color,start,finish,
   });
   stage.addEventListener('pointerup',e=>{
     if(e.pointerId!==drag?.id)return;
+    if(drag.touch)touchRelease={x:e.clientX,y:e.clientY,time:e.timeStamp};
     if(drag.touch&&!drag.started&&enabled()){
       // Some mobile browsers omit click for a small contact next to a wire.
       // Use the captured touch target once, even when a click follows.
@@ -96,6 +97,16 @@ export function enableWireDrag({board,stage,svg,pins,enabled,color,start,finish,
   }
   window.addEventListener('blur',()=>end());
   document.addEventListener('keydown',e=>{if(e.key==='Escape')end();});
+  // WebKit can retarget the compatibility click to a different control if
+  // feedback changes the sticky bar height during a pin's pointerup.
+  window.addEventListener('pointerdown',()=>{touchRelease=null;},true);
+  window.addEventListener('click',e=>{
+    const up=touchRelease;
+    touchRelease=null;
+    if(!up||!e.detail||e.timeStamp-up.time>550||Math.hypot(e.clientX-up.x,e.clientY-up.y)>24)return;
+    e.stopPropagation();
+    e.preventDefault();
+  },true);
   // Captured pointerup can produce a click on the starting button. Keep
   // ordinary clicks, keyboard activation and the two-tap workflow intact.
   stage.addEventListener('click',e=>{

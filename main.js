@@ -4,6 +4,7 @@ import '@wokwi/elements/dist/esm/resistor-element.js';
 import '@wokwi/elements/dist/esm/pushbutton-element.js';
 import {Emulator,inspectCircuit,inspectSensor} from './engine.js';
 import {mountControls} from './workbench-controls.js';
+import {mountMaya} from './maya.js';
 import {signalDiagnosis,signalHintRange,pinName,tracePath,createExpectedTrace} from './signal-diagnostics.js';
 import {mountMultimeter} from './multimeter.js';
 import {enableWireDrag,wirePath} from './wire-drag.js';
@@ -39,7 +40,7 @@ const FREE=missions.length;
 let breadboard=false;
 let workbenchMode='repair',drafts={},savingReady=false,restoringDraft=false,draftSaveTimer;
 let temperature=25;
-let programBuilder=null;
+let programBuilder=null,maya;
 let layoutReady=false,layoutWidth=0;
 const sensorPins=[{name:'VCC',x:16,y:14},{name:'GND',x:16,y:58},{name:'OUT',x:105,y:36}];
 function saveWorkshop(){
@@ -226,6 +227,7 @@ function feedback(text,type='',guide=null){
   if(type==='error')window.dispatchEvent(new CustomEvent('nexora:learning-feedback',{detail:{mission,kind:type,text}}));
   const el=$('feedback');el.textContent=text;el.className='feedback '+type;
   el.parentElement.scrollTop=0;
+  if(!restoringDraft&&(type==='error'||type==='success'))maya?.react(type);
 }
 function resetTrace(){
   lastTraceTime=0;traceVerdict='';
@@ -350,6 +352,7 @@ function refreshCanvas(){
     placePart(part,x,parseFloat(part.style.top),bounds);
   }
   layoutWidth=width;drawWires();if(selectedWire)chooseWire(selectedWire);queueDraftSave();
+  maya?.reflow();
 }
 function clearPinGuide(){for(const {btn} of pins.values())btn.classList.remove('guide-highlight');}
 function explainPin(id){if(missions[mission]?.independent)return;pinHelp.replaceChildren(make('strong',{textContent:displayPin(id)}),make('span',{textContent:pinDescription(id)}));}
@@ -420,14 +423,27 @@ function pickPin(id){
   if(testRunning||busy)return;
   chooseWire(null);clearPinGuide();explainPin(id);
   if(meter.probe(id))return;
-  if(selected===id){selectPin(null);return;}
-  if(!selected){selectPin(id);return;}
+  if(selected===id){selectPin(null);maya?.react('pin');return;}
+  if(!selected){selectPin(id);maya?.react('pin');return;}
   addWire(selected,id);selectPin(null);
 }
-function addWire(a,b){if(!pins.has(a)||!pins.has(b)||a===b||(!breadboard&&(a.startsWith('bb:')||b.startsWith('bb:'))))throw new Error('Выбери два разных доступных контакта');if(wires.some(w=>w.a===a&&w.b===b||w.a===b&&w.b===a)){feedback('Это соединение уже есть.');return;}stop();wires.push({a,b,color});renderWires();feedback(missions[mission]?.independent?'Соединения изменены.':inspectCircuit(wires,false,breadboard).reason);}
+function wiringStatus(){
+  if(missions[mission]?.independent)return 'Соединения изменены.';
+  const circuit=inspectCircuit(wires,false,breadboard);
+  if(mission!==0||board.clientWidth>=660||circuit.error)return circuit.reason;
+  if(circuit.led)return 'Цепь замкнута. Сверь выход с ledPin в коде.';
+  if(circuit.reversed)return 'Полярность LED обратная. Проверь A и C.';
+  return 'Цепь разомкнута. Проверь путь от выхода до GND.';
+}
+function addWire(a,b){
+  if(!pins.has(a)||!pins.has(b)||a===b||(!breadboard&&(a.startsWith('bb:')||b.startsWith('bb:'))))throw new Error('Выбери два разных доступных контакта');
+  if(wires.some(w=>w.a===a&&w.b===b||w.a===b&&w.b===a)){feedback('Это соединение уже есть.');return;}
+  stop();wires.push({a,b,color});renderWires();feedback(wiringStatus());
+}
 function wireLabel(w){return `${displayPin(w.a)} — ${displayPin(w.b)}`;}
 function chooseWire(w,x=board.scrollLeft+20,y=board.scrollTop+20){
   selectedWire=w;wireTools.hidden=!w;
+  maya?.reflow();
   if(w){
     selectPin(null);wireName.textContent=wireLabel(w);
     const width=Math.min(290,board.clientWidth-24);
@@ -440,7 +456,7 @@ function chooseWire(w,x=board.scrollLeft+20,y=board.scrollTop+20){
 function removeWire(w){
   const index=wires.indexOf(w);if(index<0||testRunning||busy||meter.active)return;
   stop();wires.splice(index,1);chooseWire(null);renderWires();
-  feedback(`Удалён провод ${wireLabel(w)}. ${missions[mission]?.independent?'':inspectCircuit(wires,false,breadboard).reason}`);
+  feedback(`Удалён провод ${wireLabel(w)}. ${missions[mission]?.independent?'':wiringStatus()}`);
 }
 function drawWires(){
   svg.setAttribute('width',String(stage.clientWidth));svg.setAttribute('height',String(stage.clientHeight));
@@ -473,11 +489,12 @@ function renderWires(){
   wires.forEach(w=>{const li=make('li');const label=make('span',{textContent:wireLabel(w)});const remove=make('button',{textContent:'×',title:'Удалить провод'});remove.setAttribute('aria-label','Удалить '+wireLabel(w));remove.onclick=()=>removeWire(w);li.append(label,remove);$('wire-list').append(li);});
   if(!selected)$('connect-help').textContent=connectionHelp;
   queueDraftSave();
+  if(savingReady&&!restoringDraft)maya?.react('wire');
 }
 window.addEventListener('resize',refreshCanvas);
 new ResizeObserver(refreshCanvas).observe(stage);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.target.closest('dialog,.cm-editor')){selectPin(null);chooseWire(null);meter.close();}if(e.key==='Delete'&&selectedWire&&!e.target.closest('input,textarea,[contenteditable="true"],.cm-editor')){e.preventDefault();removeWire(selectedWire);}});
-$('undo').onclick=()=>{if(testRunning||busy)return;stop();wires.pop();renderWires();feedback(missions[mission]?.independent?'Соединения изменены.':inspectCircuit(wires,false,breadboard).reason);};
+$('undo').onclick=()=>{if(testRunning||busy)return;stop();wires.pop();renderWires();feedback(wiringStatus());};
 $('reset').onclick=()=>{if(!window.confirm('Сбросить программу и провода текущего задания?'))return;loadMission(mission,{mode:workbenchMode,reset:true});};
 
 function renderLesson(){
@@ -704,11 +721,19 @@ $('check').onclick=checkMission;
  $('download').onclick=()=>{const blob=new Blob([currentCode()],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=make('a',{href:url,download:'nexora-sketch.ino'});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $('about').onclick=()=>$('modal').showModal();$('close-modal').onclick=()=>$('modal').close();
 const restoredWorkshop=restoreWorkshop(readProgress().workshop,pins,FREE);drafts=restoredWorkshop.drafts;completed=restoredWorkshop.completed;
+maya=mountMaya({board,stage,pins,read:()=>{
+  const esp=isEspOpen();
+  const result=$(esp?'esp-messages':'feedback');
+  const error=result?.classList.contains('error')?result.textContent:'';
+  if(esp)return {esp,error,independent:$('esp-workbench').classList.contains('is-independent')};
+  return {mission,esp,error,independent:missions[mission]?.independent,mode:workbenchMode,
+    wires,breadboard,code:currentCode(),running,selected,meter:meter.active,guide:diagnosis,compileError:compileDiags[0]?.message};
+}});
 initCodeEditor();loadMission(restoredWorkshop.activeIndex,{mode:restoredWorkshop.mode});savingReady=true;renderWires();Promise.all([...parts.values()].map(p=>p.element.updateComplete)).then(refreshCanvas);
 
 window.nexoraWorkshop={
   open(index=0,options={}){if(index>=9){saveWorkshop();stop();document.body.classList.remove('independent-workbench');openEspWorkshop(index,options);return;}closeEspWorkshop();document.body.classList.add('workbench-open');loadMission(Math.max(0,Math.min(FREE,index)),options);requestAnimationFrame(refreshCanvas);document.getElementById('sim-main')?.scrollIntoView({block:'start'});},
-  close(){saveWorkshop();stop();closeEspWorkshop();document.body.classList.remove('workbench-open','independent-workbench');},
+  close(){maya.close();saveWorkshop();stop();closeEspWorkshop();document.body.classList.remove('workbench-open','independent-workbench');},
   run:()=>isEspOpen()?runEsp():run(),stop:()=>isEspOpen()?stopEsp():stop(),check:()=>isEspOpen()?checkEspWorkbench():checkMission(),
   resetProgress(indices=null){
     resetEspProgress(indices);saveWorkshop();

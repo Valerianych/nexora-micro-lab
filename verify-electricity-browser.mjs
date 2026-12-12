@@ -154,8 +154,9 @@ try{
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
   await page.setViewportSize({width:1366,height:768});
+  // matchMedia dispatches its change event on the next rendering update.
+  await page.waitForFunction(()=>!document.querySelector('.connections').open);
   await page.evaluate(()=>window.scrollTo(0,0));await controlsInView();
-  assert.equal(await page.locator('.connections').evaluate(el=>el.open),false);
   const originalWiring=await wiring();
   const meterValue=page.locator('#meter-value'),range=page.locator('#meter-range');
   const red=page.locator('[data-probe=red]'),black=page.locator('[data-probe=black]');

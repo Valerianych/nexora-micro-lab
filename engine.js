@@ -49,7 +49,7 @@ export function inspectCircuit(wires, pressed=false, breadboard=false) {
   if(same('uno:5V','uno:GND.1'))error='Питание 5V соединено напрямую с GND. Удали это соединение перед запуском.';
   if(unprotected)error='Светодиод подключён без последовательного резистора. Добавь резистор в цепь: он ограничивает ток.';
   const reason=error||(!led?(reversed?'Полярность LED обратная. A (+) должен быть со стороны более высокого уровня, C (−) — со стороны GND. Последовательный резистор можно поставить с любой стороны LED.':'Полного пути тока пока нет. Проследи ветвь от управляемого выхода через резистор и LED обратно к GND. Проверь оба вывода деталей; резистор можно поставить перед LED или после него.'):'Есть замкнутый путь через LED и последовательный резистор. Теперь проверь, совпадает ли выход с ledPin в программе.');
-  return {led,error,reason,n};
+  return {led,error,reason,n,reversed};
 }
 
 export function inspectSensor(wires,breadboard=false){

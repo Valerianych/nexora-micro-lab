@@ -1,0 +1,143 @@
+/* Maya lives in the same coordinate system as the components, under the wires. */
+#maya-layer{position:absolute;inset:0;pointer-events:none;z-index:2;user-select:none;transition:opacity .14s}
+#maya-layer[hidden],#maya-speech[hidden]{display:none}
+#maya-layer.busy:not(.compact){opacity:.22}
+#maya-layer:not(.busy) :is(#maya-actor,#maya-speech){pointer-events:auto}
+#maya-layer button,#maya-help button,#maya-call{cursor:pointer;touch-action:manipulation}
+#maya-layer button{padding:0;min-height:0;border:0;background:transparent;box-shadow:none}
+#maya-layer #maya-actor{
+  position:absolute;width:84px;height:118px;display:block;border-radius:20px;
+  transition:left var(--travel,0s) linear,top var(--travel,0s) ease-in-out;
+}
+#maya-layer #maya-actor.is-walking{pointer-events:none}
+#maya-layer button:focus-visible,#maya-help button:focus-visible,#maya-call:focus-visible{outline:3px solid #44bfff;outline-offset:2px}
+#maya-speech{
+  position:absolute;width:222px;box-sizing:border-box;background:#19273b;color:#f0f6ff;
+  padding:7px 12px 10px;border-radius:13px;border:1px solid #374961;
+  box-shadow:0 4px 10px #0e1e331c;font-size:13px;line-height:1.32;text-align:left;
+}
+#maya-speech::before{
+  content:"";width:12px;height:12px;position:absolute;left:-6px;top:31%;
+  transform:rotate(45deg);background:#19273b;border-radius:0 0 0 2px;
+}
+#maya-speech.on-left::before{left:auto;right:-6px}
+#maya-layer.narrow #maya-speech{width:172px;font-size:12px;padding:6px 9px 9px}
+#maya-layer.narrow #maya-actor{width:72px;height:101px}
+.maya-options{display:flex;align-items:center;gap:12px}
+#maya-layer #maya-ask{color:#c8f76b;display:flex;align-items:center;gap:10px;font-size:13px;line-height:21px;margin-bottom:2px;font-weight:800}
+#maya-ask span{color:#c1d5ef;font-size:11px;letter-spacing:.1px;font-weight:500}
+#maya-ask:hover span{text-decoration:underline}
+#maya-layer #maya-dismiss{position:absolute;color:#c7d6e8;font-size:19px;width:32px;height:32px;right:1px;top:0}
+#maya-layer.compact{
+  position:relative;display:flex;align-items:center;gap:4px;min-height:104px;
+  background:#24354a;border:1px solid #405672;border-radius:14px;margin:0 0 9px;
+}
+#maya-layer.compact[hidden]{display:none}
+#maya-layer.compact #maya-actor{position:static;width:66px;height:92px;flex-shrink:0;transition:none}
+#maya-layer.compact #maya-speech{position:relative;left:auto!important;top:auto!important;width:auto;flex:1;margin:4px;box-shadow:none;padding:6px 9px 8px}
+#maya-layer.compact #maya-speech::before{left:-6px;right:auto}
+#maya-layer #maya-locate{display:none}
+#maya-layer.compact #maya-ask{min-height:30px;gap:7px}
+#maya-layer.compact #maya-locate:not([hidden]){display:block;color:#cefa80;font-weight:700;font-size:12px;min-height:32px;text-decoration:underline;text-underline-offset:3px}
+#maya-layer.compact #maya-dismiss{height:38px;width:38px}
+#sim-main .workspace:has(>#maya-layer.compact:not([hidden]))>.board-hint{display:none}
+#sim-main #maya-layer.compact:not([hidden])+#board{scroll-margin-top:calc(var(--bench-offset) + 124px)}
+#sim-main #maya-layer.compact:not([hidden]){scroll-margin-top:var(--bench-offset)}
+#sim-main :is(.part,#code-editor),#esp-workbench #esp-editor{scroll-margin-top:var(--bench-offset)}
+@media(max-width:380px){
+  #maya-layer.compact #maya-actor{width:53px;height:80px}
+  #maya-layer.compact #maya-speech{font-size:12px}
+  #maya-layer.compact .maya-options{gap:7px}
+  #maya-layer.compact #maya-ask span{font-size:10px}
+}
+
+/* Button remains available when the desk is crowded or guidance is muted. */
+.bench-result:has(>#maya-call){display:grid;grid-template-columns:46px minmax(0,1fr);column-gap:11px;align-items:center}
+.bench-result:has(>#maya-call)>:not(#maya-call){grid-column:2}
+.bench-result:has(>#maya-call)>#signal-hint{grid-column:1/-1}
+.bench-result #maya-call{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:11px;font-weight:700;line-height:13px;color:#d4fc86;background:transparent;
+  padding:0;border:0;grid-column:1;grid-row:1;min-height:44px;
+}
+.maya-portrait{
+  display:block;width:34px;height:34px;border-radius:50%;border:1.5px solid #c9ef77;
+  background:#253e4a url('art/story-mentor-call-640.webp') 89% 8% / 610% auto no-repeat;
+}
+#maya-call:is(:hover,:focus-visible) .maya-portrait{box-shadow:0 0 0 4px #b7ee523d}
+#sim-main .maya-target,#esp-workbench .maya-target{
+  outline:3px solid #169b94;outline-offset:4px;animation:maya-halo 1.65s ease-in-out 3;
+}
+#sim-main .part.maya-target{border-radius:11px;outline-offset:10px}
+#sim-main .pin.maya-target{outline-offset:3px;outline-width:3px}
+#sim-main .bench-bar .maya-target,#esp-workbench .bench-bar .maya-target{outline-color:#cdf666}
+@keyframes maya-halo{50%{box-shadow:0 0 0 10px #18bba449}}
+
+/* The help book never overlays a circuit while the student is wiring it. */
+#maya-help{
+  width:min(402px,calc(100% - 24px));max-height:86dvh;overflow:auto;overscroll-behavior:contain;
+  margin:auto;padding:0;border:1px solid #465d74;border-radius:19px;
+  background:#162338;color:#f3f7fc;box-shadow:0 24px 80px #06112470;
+}
+#maya-help::backdrop{background:#07122699}
+#maya-help header{display:flex;align-items:center;padding:17px 18px;gap:13px;background:#1f3048;border-bottom:1px solid #35495f}
+#maya-help .maya-portrait{width:50px;height:50px;flex:none}
+#maya-help small{font-size:10px;color:#c4ec77;font-weight:700;letter-spacing:1.4px}
+#maya-help h2{color:#fff;font-size:21px;letter-spacing:-.4px;margin:3px 0 0;line-height:1.15}
+#maya-content{padding:16px 18px 12px;display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
+#maya-content p{margin:0 0 9px;font-size:15px;line-height:1.48;color:#e3edf8;overflow-wrap:anywhere}
+#maya-help button{background:#263950;color:#eff4fb;border:1px solid #42576e;border-radius:10px;text-align:left;padding:10px 13px;font-size:14px;font-weight:600;min-height:44px}
+#maya-help button.primary{color:#182436;background:#c9f572;border-color:#c9f572}
+#maya-help button.muted{background:transparent;color:#bfcee2;border:0;text-align:center}
+#maya-help button:hover{border-color:#b6df67;filter:brightness(1.13)}
+#maya-help #maya-close{padding:0;margin-left:auto;text-align:center;color:#fff;font-size:22px;width:44px;background:transparent;border:0}
+.maya-tour{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#maya-help .maya-tour button{padding:9px;font-size:13px}
+
+/* Joint origins are in the SVG's own coordinate system. */
+.maya-figure{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.face-left .maya-figure{transform:scaleX(-1)}
+.maya-figure g{transform-box:view-box}
+.maya-happy-eyes,.maya-oh,.maya-stars,.maya-finger,.maya-cup{opacity:0}
+.maya-upper{animation:maya-breathe 3.8s ease-in-out infinite;transform-origin:65px 125px}
+.maya-head{transform-origin:66px 68px;transition:transform .32s ease}
+.maya-eyes{transform-origin:71px 51px;animation:maya-blink 4.7s linear infinite}
+.maya-arm{transform-origin:83px 84px;transform:rotate(84deg);transition:transform .38s ease}
+.maya-elbow{transform-origin:104px 84px;transform:rotate(-13deg);transition:transform .38s ease}
+.maya-leg{transform-origin:0 0}
+.maya-knee{transform-origin:0 34px}
+@keyframes maya-breathe{50%{transform:translateY(-1.5px) rotate(1deg)}}
+@keyframes maya-blink{0%,30%,34%,93%,97%,100%{transform:scaleY(1)}32%,95%{transform:scaleY(.08)}}
+[data-pose=point] .maya-arm{transform:rotate(var(--angle,6deg))}
+[data-pose=point] .maya-elbow{transform:rotate(0)}
+[data-pose=point] .maya-head{transform:rotate(calc(var(--angle,6deg) * .17))}
+[data-pose=point] .maya-finger,[data-pose=think] .maya-oh,[data-pose=coffee] .maya-cup{opacity:1}
+[data-pose=think] .maya-head{transform:rotate(-9deg)}
+[data-pose=think] .maya-brows{transform:translateY(-2px)}
+[data-pose=think] .maya-smile{opacity:0}
+[data-pose=think] .maya-arm{transform:rotate(17deg)}
+[data-pose=think] .maya-elbow{transform:rotate(-157deg)}
+[data-pose=coffee] .maya-arm{transform:rotate(66deg)}
+[data-pose=coffee] .maya-elbow{transform:rotate(-162deg)}
+[data-pose=coffee] .maya-steam{animation:maya-steam 1.6s ease infinite}
+[data-pose=coffee] .maya-head{transform:translateY(3px) rotate(8deg)}
+@keyframes maya-steam{to{transform:translate(1px,-10px);opacity:0}}
+[data-pose=cheer] .maya-arm{transform:rotate(-66deg)}
+[data-pose=cheer] .maya-eyes{opacity:0}
+[data-pose=cheer] .maya-happy-eyes,[data-pose=cheer] .maya-stars{opacity:1}
+[data-pose=cheer] .maya-person{animation:maya-hop .66s .16s ease-in-out 2;transform-origin:67px 195px}
+@keyframes maya-hop{0%,100%{transform:none}15%,84%{transform:scale(1.04,.94)}47%{transform:translateY(-14px) rotate(-4deg)}}
+#maya-actor.is-walking .maya-leg{animation:maya-step .58s ease-in-out infinite}
+#maya-actor.is-walking .maya-knee{animation:maya-bend .58s ease-in-out infinite}
+#maya-actor.is-walking :is(.far,.far .maya-knee){animation-delay:-.29s}
+#maya-actor.is-walking .maya-arm{animation:maya-swing .58s ease-in-out infinite}
+#maya-actor.is-walking .maya-elbow{transform:rotate(-25deg)}
+#maya-actor.is-walking :is(.maya-finger,.maya-cup){opacity:0}
+#maya-actor.is-walking .maya-person{animation:maya-bob .29s ease-in-out infinite}
+@keyframes maya-step{0%,100%{transform:rotate(-25deg)}50%{transform:rotate(24deg)}}
+@keyframes maya-bend{0%,50%,100%{transform:none}74%{transform:rotate(38deg)}}
+@keyframes maya-swing{0%,100%{transform:rotate(112deg)}50%{transform:rotate(62deg)}}
+@keyframes maya-bob{50%{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){
+  #maya-layer,#maya-layer *,#sim-main .maya-target,#esp-workbench .maya-target{animation:none!important;transition:none!important}
+}
