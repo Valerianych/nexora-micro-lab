@@ -706,7 +706,7 @@ function renderStoryBeat({ room, location, status, frame, kicker, title, text, a
   comicIntro.innerHTML = `<div class="comic-intro-head"><div><span class="comic-intro-kicker">${kicker}</span><h2>Следующий шаг дела</h2></div><span class="comic-intro-count">${caption || image.caption || 'Нексора'}</span></div><div class="comic-intro-grid"><article class="comic-intro-panel story-beat-panel is-new" data-index="0"><div class="comic-intro-image${sheetAttrs(image)}"><img src="${image.src}" alt="${image.alt}" width="1280" height="720" loading="eager" decoding="sync" style="object-position:${image.position || 'center'}"><span class="comic-intro-number">●</span></div><div class="comic-intro-caption"><span class="comic-intro-panel-kicker">${kicker}</span><h3>${title}</h3><p>${text}</p>${voice ? `<blockquote class="comic-voice">${voice}</blockquote>` : ''}${extra}<button class="accent comic-intro-action" data-story-action="advance">${actionLabel}</button></div></article></div>`;
   const picture=comicIntro.querySelector('.comic-intro-image');
   const repair=state.activeCase==='002'?state.case2Stage===4:state.activeCase!=='001'&&state.caseStage===3;
-  mountPicture(picture,{cue,notes:state.journal,record:recordInspection,repair,loosePart:cue&&(frame==='resistor'||frame==='workshop')});
+  mountPicture(picture,{cue,notes:state.journal,record:recordInspection,repair,loosePart:cue&&state.activeCase==='001'&&(frame==='resistor'||frame==='workshop')});
   if(cue)comicIntro.classList.add('nv-scene');
   const exercise=comicIntro.querySelector('.case-diagnosis,#case-model,#loop-model');
   if(exercise){

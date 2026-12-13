@@ -147,6 +147,21 @@
 .nv-image[data-art="c1-first-light"] .nv-weather:after{opacity:0;animation:nv-dark 1s steps(1,end) 5 both}
 @keyframes nv-dark{0%,100%{opacity:0}50%{opacity:1}}
 .nv-reading b{font:700 1.15em/1 system-ui,sans-serif}
+/* Leave the real bands in view and enlarge them for the student on tap. */
+.nv-image:is([data-art="scene-workshop"],[data-art="c1-resistor-found"]) .nv-weather:has(.nv-ink) ~ .nv-spot{top:57%!important}
+.nv-image[data-art="scene-workshop"] .nv-weather:has(.nv-ink) ~ .nv-spot:after,.nv-image[data-art="c1-resistor-found"] .nv-spot:after{
+  content:"";position:absolute;top:calc(50% + var(--size)*.5);width:1px;height:7.5cqw;background:var(--mint);pointer-events:none
+}
+.nv-image[data-effect=resistor] .nv-reading b{
+  position:relative;display:grid;place-items:center;width:22cqw;height:1.55cqw;border-block:.35cqw solid transparent;
+  background:#afbcca;background-clip:content-box;color:transparent;font-size:0
+}
+.nv-image[data-effect=resistor] .nv-reading b:before{
+  content:"";position:absolute;width:74%;height:4.7cqw;border-radius:1.5cqw;
+  background:linear-gradient(180deg,#ffffff40,transparent 35% 65%,#34190166),
+    linear-gradient(90deg,#f3d9ae 16%,#c62920 16% 26%,#f3d9ae 26% 32%,#c62920 32% 42%,#f3d9ae 42% 48%,#754129 48% 58%,#f3d9ae 58% 78%,#b19539 78% 88%,#f3d9ae 88%);
+  box-shadow:0 1px 3px #0006;animation:nv-enter .3s ease-out both
+}
 .nv-reading .nv-trace{display:block;width:21cqw;max-width:148px;height:auto;fill:none;stroke:currentColor;stroke-width:3}
 .nv-trace path{stroke-dasharray:1;animation:nv-draw 1.05s linear both}
 .nv-speaking{display:flex;align-items:center;height:4cqw;gap:.45cqw}
