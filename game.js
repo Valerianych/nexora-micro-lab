@@ -10,6 +10,8 @@ import {experiments,mountExperiment,mountRhythm,mountButton} from './story-pract
 import {diagnosticChecks,normalizeCaseOne,normalizeBeacon,diagnosisComplete} from './case-one.js?v=20261213-roof';
 import {mountRooftop} from './rooftop.js?v=20261214-1';
 import {mountFinale,finaleAssets,finaleTitle} from './finales.js?v=20261214-1';
+import {arrival} from './story-beats.js';
+import {mountPicture,storyCue,shotImage,modelReading} from './story-live.js';
 const $ = (id) => document.getElementById(id);
 const siteMenu=$('site-menu'),menuToggle=$('site-menu-toggle');
 menuToggle.onclick=()=>{
@@ -86,7 +88,7 @@ let primaryStoryAction=null,storyBarFrame=0;
 function syncStoryBar(){
   cancelAnimationFrame(storyBarFrame);storyBarFrame=requestAnimationFrame(()=>{
     primaryStoryAction=comicIntro?.querySelector('.is-new [data-intro-action], [data-story-action]');
-    const blocked=!state.started||document.body.classList.contains('workbench-open')||comicIntro.matches('.practice-scene,.rooftop-scene')||document.querySelector('dialog[open],.case-reveal,.mission-transition');
+    const blocked=!state.started||document.body.classList.contains('workbench-open')||comicIntro.matches('.practice-scene,.rooftop-scene,.nv-scene')||document.querySelector('dialog[open],.case-reveal,.mission-transition');
     const rect=primaryStoryAction?.getBoundingClientRect(),visible=rect&&rect.top>=0&&rect.bottom<=innerHeight-16;
     storyBar.hidden=Boolean(blocked||!primaryStoryAction||primaryStoryAction.disabled||visible);
     if(primaryStoryAction){const button=storyBar.querySelector('button');button.textContent=primaryStoryAction.textContent;button.disabled=primaryStoryAction.disabled;}
@@ -237,7 +239,9 @@ function warmNextScenes() {
     names = ['c2-dispatch-call','c2-siren-observe','c2-signal-evidence','c2-loop-explained','c2-program-repair','c2-siren-fixed'].slice(state.case2Stage + 1,state.case2Stage + 3);
   } else if (extraCases[state.activeCase]) {
     if(state.caseStage===3)return mediaCache.prefetch(finaleAssets(state.activeCase));
-    names = extraCases[state.activeCase].frames.slice(state.caseStage + 1,Math.min(4,state.caseStage + 3));
+    const next=state.caseStage+1;
+    if(next===1||next===3)return mediaCache.prefetch([shotImage(storyCue({...state,caseStage:next})).src]);
+    names = extraCases[state.activeCase].frames.slice(next,Math.min(4,next+2));
   } else if (!state.introDone) {
     names = ['story-mentor-call','scene-briefing','c1-reaching','c1-broken-board','scene-workshop'].slice(state.introStep + 1,state.introStep + 3);
   } else {
@@ -299,8 +303,8 @@ const introPanels = [
     alt: 'Мая выходит на связь и сообщает о пропавшем сигнале маяка',
     kicker: 'КАДР 01 / ВХОДЯЩЕЕ ДЕЛО',
     title: 'Маяк замолчал.',
-    text: 'Мая выходит на связь: питание на плате есть, но сигнал исчез. До прихода комиссии остаётся меньше часа.',
-    action: 'Ответить Мае →',
+    text: 'До прихода комиссии меньше часа. На мониторе появляется Мая и просит тебя проверить пропавший сигнал.',
+    action: 'Осмотреть лабораторию →',
   },
   {
     src: artSource('scene-briefing'),
@@ -309,7 +313,7 @@ const introPanels = [
     alt: 'Стажёр оглядывает тихую лабораторию и ищет источник сбоя',
     kicker: 'КАДР 02 / ПОИСК',
     title: 'Сначала осмотрись.',
-    text: 'Ты замечаешь аварийную панель и последний пакет данных. Никаких догадок — только наблюдения и улики.',
+    text: 'У двери вспыхивает предупреждение. Прибор на столе ещё хранит последний пакет данных.',
     action: 'Изучить панель →',
   },
   {
@@ -328,8 +332,8 @@ const introPanels = [
     zoom: 1.02,
     alt: 'Крупный план платы с отсоединённым проводом и погасшим светодиодом',
     kicker: 'КАДР 04 / УЛИКА',
-    title: 'Вот где оборвалось.',
-    text: 'На панели — два HIGH, затем LOW и тишина. Дело начинается: прочитай код, собери цепь и верни маяку голос.',
+    title: 'Вторая вспышка оказалась последней.',
+    text: 'В журнале два импульса HIGH, затем LOW и тишина. В мастерской тебя ждёт плата с погасшим индикатором.',
     action: 'Открыть мастерскую →',
   },
 ];
@@ -625,6 +629,12 @@ function updateMap() {
   });
 }
 
+function recordInspection(title,text){
+  if(state.journal.some(item=>item.title===title))return;
+  appendJournal(title,text);
+  saveGame();
+}
+
 function renderIntro() {
   if (!comicIntro) return;
   const visiblePanels = introPanels.slice(0, state.introStep + 1);
@@ -634,10 +644,14 @@ function renderIntro() {
   scene.classList.remove('story-active');
   scene.classList.remove('scene-art-pending');
   comicIntro.hidden = false;
-  comicIntro.className = 'comic-intro';
+  comicIntro.className = 'comic-intro nv-scene nv-intro';
   storyAction = advanceIntro;
   comicIntro.innerHTML = `<div class="comic-intro-head"><div><span class="comic-intro-kicker">ВИЗУАЛЬНАЯ НОВЕЛЛА / ДЕЛО 001</span><h2>Тишина перед первым импульсом</h2></div><span class="comic-intro-count">${String(state.introStep + 1).padStart(2, '0')} / ${String(introPanels.length).padStart(2, '0')}</span></div><div class="comic-intro-grid">${visiblePanels.map((panel, index) => `<article class="comic-intro-panel${index === state.introStep ? ' is-new' : ''}" data-index="${index}"><div class="comic-intro-image"><img src="${panel.src}" alt="${panel.alt}" width="1280" height="720" loading="eager" decoding="sync" style="object-position:${panel.position}"><span class="comic-intro-number">${String(index + 1).padStart(2, '0')}</span></div><div class="comic-intro-caption"><span class="comic-intro-panel-kicker">${panel.kicker}</span><h3>${panel.title}</h3><p>${panel.text}</p>${index===0?investigationNote():''}${index === state.introStep ? `<button class="accent comic-intro-action" data-intro-action="advance">${panel.action}</button>` : ''}</div></article>`).join('')}</div>`;
   const newest = comicIntro.querySelector('.comic-intro-panel.is-new');
+  mountPicture(newest.querySelector('.comic-intro-image'),{
+    cue:arrival[state.introStep],notes:state.journal,
+    record:recordInspection
+  });
   if (newest && matchMedia('(max-width: 760px)').matches) {
     // On a phone the map would push the incoming call below the fold.
     const anchor = state.introStep ? newest : comicIntro.querySelector('.comic-intro-grid');
@@ -674,8 +688,10 @@ function advanceIntro() {
   renderRoom();
 }
 
-function renderStoryBeat({ room, location, status, frame, kicker, title, text, actionLabel, action, voice = '', extra = '', caption, onReady }) {
-  const image = sceneArt[frame] || sceneArt[room] || sceneArt.briefing;
+function renderStoryBeat({ room, location, status, frame, kicker, title, text, actionLabel, action, voice = '', extra = '', caption, onReady, practice=false, diagnosis=false }) {
+  const cue=practice||diagnosis?null:storyCue(state,frame);
+  const source = sceneArt[frame] || sceneArt[room] || sceneArt.briefing;
+  const image=cue?{...source,...shotImage(cue),alt:title}:source;
   return presentStory([image.src], () => {
   scene.dataset.room = room;
   setText('scene-location', location);
@@ -688,18 +704,31 @@ function renderStoryBeat({ room, location, status, frame, kicker, title, text, a
   comicIntro.className = 'comic-intro story-card';
   storyAction = action;
   comicIntro.innerHTML = `<div class="comic-intro-head"><div><span class="comic-intro-kicker">${kicker}</span><h2>Следующий шаг дела</h2></div><span class="comic-intro-count">${caption || image.caption || 'Нексора'}</span></div><div class="comic-intro-grid"><article class="comic-intro-panel story-beat-panel is-new" data-index="0"><div class="comic-intro-image${sheetAttrs(image)}"><img src="${image.src}" alt="${image.alt}" width="1280" height="720" loading="eager" decoding="sync" style="object-position:${image.position || 'center'}"><span class="comic-intro-number">●</span></div><div class="comic-intro-caption"><span class="comic-intro-panel-kicker">${kicker}</span><h3>${title}</h3><p>${text}</p>${voice ? `<blockquote class="comic-voice">${voice}</blockquote>` : ''}${extra}<button class="accent comic-intro-action" data-story-action="advance">${actionLabel}</button></div></article></div>`;
-  if(frame==='roof'||frame==='button')comicIntro.querySelector('.comic-intro-image').classList.add('beacon-off');
+  const picture=comicIntro.querySelector('.comic-intro-image');
+  const repair=state.activeCase==='002'?state.case2Stage===4:state.activeCase!=='001'&&state.caseStage===3;
+  mountPicture(picture,{cue,notes:state.journal,record:recordInspection,repair,loosePart:cue&&(frame==='resistor'||frame==='workshop')});
+  if(cue)comicIntro.classList.add('nv-scene');
+  const exercise=comicIntro.querySelector('.case-diagnosis,#case-model,#loop-model');
+  if(exercise){
+    comicIntro.classList.add('nv-analysis');
+    const column=document.createElement('div');
+    column.className='comic-intro-caption nv-exercise';
+    column.append(exercise,comicIntro.querySelector('[data-story-action]'));
+    comicIntro.querySelector('.story-beat-panel').append(column);
+  }
+  const facts=comicIntro.querySelector('.signal-comparison');
+  if(cue&&facts)comicIntro.querySelector('.nv-stage').append(facts);
   onReady?.();
   // Keep the student's place when an evidence check updates the same scene.
-  if (newScene && matchMedia('(max-width: 760px)').matches) {
-    comicIntro.querySelector('.comic-intro-grid').scrollIntoView({block:'start'});
+  if (newScene && (cue||exercise||matchMedia('(max-width: 760px)').matches)) {
+    comicIntro.querySelector('.comic-intro-grid').scrollIntoView({block:matchMedia('(max-width: 760px)').matches?'start':'nearest',behavior:'instant'});
   }
   });
 }
 
 // Keep the instrument, the character and the player's reply in one comic panel.
 function practiceScene({speaker='Мая',mount,voice,...beat}) {
-  renderStoryBeat({...beat,voice:`<b>${speaker}</b> ${voice}`,onReady(){
+  renderStoryBeat({...beat,practice:true,voice:`<b>${speaker}</b> ${voice}`,onReady(){
     comicIntro.classList.add('practice-scene');
     const panel=comicIntro.querySelector('.story-beat-panel');
     const action=panel.querySelector('[data-story-action]');
@@ -854,7 +883,7 @@ function renderDiagnosis(){
   const kind=investigation.selected||'initial';
   const diagram=`<svg class="diagnosis-diagram" viewBox="0 0 600 135" role="img" aria-label="${item?.reading||'Схема аварии: питание платы сохранено, внешняя ветвь оборвана'}"><rect x="12" y="20" width="125" height="95" rx="8" fill="#266481"/><text x="74" y="52" text-anchor="middle">Arduino Uno</text><circle cx="37" cy="77" r="7" fill="#c8f36b"/><text x="58" y="82">USB · 5 В</text><path d="M137 50 H240 M285 50 H384" stroke="${kind==='circuit'?'#f0bb7d':'#9ab6c4'}" stroke-width="4" fill="none"/><path d="M240 50 H285" stroke="#f0bb7d" stroke-width="3" stroke-dasharray="4 6"/><text x="262" y="87" text-anchor="middle">разрыв</text><circle cx="405" cy="50" r="19" fill="#305443" stroke="#adcdb5" stroke-width="2"/><text x="405" y="88" text-anchor="middle">внешний LED</text><path d="M405 69 V110 H137" stroke="#9ab6c4" stroke-width="3" fill="none"/>${kind==='program'?'<path d="M455 88 V43 H480 V88 H505 V43 H530 V88 H555" stroke="#c8f36b" stroke-width="3" fill="none"/><text x="511" y="113" text-anchor="middle">лог D13</text>':'<text x="500" y="62" text-anchor="middle">LED не светит</text>'}</svg>`;
   const extra=`<section class="case-diagnosis" aria-label="Проверка гипотез"><h4>Сначала собери доказательства</h4><div class="diagnosis-choices">${Object.entries(diagnosticChecks).map(([id,check])=>`<button type="button" data-diagnostic-check="${id}" aria-pressed="${investigation.selected===id}">${investigation.checks.includes(id)?'✓ ':''}${check.label}</button>`).join('')}</div>${diagram}<p class="diagnosis-reading" role="status">${item?.reading||'Выбери проверку. Питание, запись команды и целая цепь — разные вещи.'}</p><fieldset class="diagnosis-verdict"><legend>Какая причина подтверждается уликами?</legend>${[['power','Плата не получает питание'],['program','В журнале нет переключений D13'],['circuit','Оборван путь через внешний LED']].map(([id,label])=>`<button type="button" data-diagnostic-verdict="${id}" ${investigation.checks.length<3?'disabled':''}>${label}</button>`).join('')}</fieldset><p class="diagnosis-feedback" role="status">${done?'Причина подтверждена: восстановим внешнюю ветвь с ограничением тока.':diagnosisFeedback||`Проверено ${investigation.checks.length} из 3. Проверки можно выбирать в любом порядке.`}</p></section>`;
-  renderStoryBeat({room:'workshop',location:'МАСТЕРСКАЯ · 08:50',status:done?'ПРИЧИНА ПОДТВЕРЖДЕНА':'ПРОВЕРЬ ГИПОТЕЗУ',frame:item?.frame||'workshop',kicker:'ДЕЛО 001 / ДИАГНОСТИКА',title:done?'Улики указывают на цепь.':item?.title||'С чего начнёшь проверку?',text:done?'Питание есть, журнал содержит переключения, а внешняя ветвь оборвана. Найди деталь для безопасного ремонта.':item?.text||'Маяк погас. Выбери, что проверить, собери три наблюдения и установи причину.',voice:done?'«Все три наблюдения сходятся: ремонтируем внешнюю цепь. Потом проверим, действительно ли маяк ожил».':item?.voice||'«Угадывать можно, но вывод нужно подтвердить. Ошибочная гипотеза тоже помогает, если ты её проверила».',extra,actionLabel:'Найти деталь для ремонта →',action:()=>renderWorkshop(),onReady:()=>{
+  renderStoryBeat({diagnosis:true,room:'workshop',location:'МАСТЕРСКАЯ · 08:50',status:done?'ПРИЧИНА ПОДТВЕРЖДЕНА':'ПРОВЕРЬ ГИПОТЕЗУ',frame:item?.frame||'workshop',kicker:'ДЕЛО 001 / ДИАГНОСТИКА',title:done?'Улики указывают на цепь.':item?.title||'С чего начнёшь проверку?',text:done?'Питание есть, журнал содержит переключения, а внешняя ветвь оборвана. Найди деталь для безопасного ремонта.':item?.text||'Маяк погас. Выбери, что проверить, собери три наблюдения и установи причину.',voice:done?'«Все три наблюдения сходятся: ремонтируем внешнюю цепь. Потом проверим, действительно ли маяк ожил».':item?.voice||'«Угадывать можно, но вывод нужно подтвердить. Ошибочная гипотеза тоже помогает, если ты её проверила».',extra,actionLabel:'Найти деталь для ремонта →',action:()=>renderWorkshop(),onReady:()=>{
     comicIntro.querySelector('[data-story-action]').disabled=!done;
     comicIntro.querySelectorAll('[data-diagnostic-check]').forEach(button=>button.onclick=()=>{
       const id=button.dataset.diagnosticCheck;investigation.selected=id;diagnosisFeedback='';
@@ -964,6 +993,7 @@ function renderLoopModel() {
   const trace = loopTrace(state.traceBound);
   state.traceStep = Math.min(state.traceStep,trace.length-1);
   const current = trace[state.traceStep];
+  modelReading(comicIntro.querySelector('.nv-image'),'002',current);
   const done = state.traceStep === trace.length-1;
   if (done && state.traceBound === 2 && !state.traceComplete) {
     state.traceComplete = true;
@@ -996,11 +1026,16 @@ function setExtraStage(stage){
 }
 function renderExtraCase(){
   const id=state.activeCase,story=extraCases[id],stage=state.caseStage;
+  const factLabel=id==='003'||id==='004'?'ИМПУЛЬС':story.arc?'ТРЕБОВАНИЕ':'ПО РЕГЛАМЕНТУ';
   const common={room:state.room,location:`${story.location} · ДЕЛО ${id}`,caption:story.arc?`ДЕЛО ${id} / ${[0,1,3,4].indexOf(stage)+1} ИЗ 4`:`РАССЛЕДОВАНИЕ / ${stage+1} ИЗ 5`};
   if(stage===0)return renderStoryBeat({...common,frame:story.frames[0],status:'НОВАЯ ЖАЛОБА',kicker:`ДЕЛО ${id} / ВХОДЯЩИЙ СИГНАЛ`,title:story.opening.title,text:story.opening.text,voice:story.opening.voice,extra:investigationNote(),actionLabel:'Осмотреть устройство →',action:()=>setExtraStage(1)});
-  if(stage===1)return renderStoryBeat({...common,frame:story.frames[1],status:'УЛИКА НАЙДЕНА',kicker:`ДЕЛО ${id} / ИЗМЕРЕНИЕ`,title:story.evidence.title,text:story.evidence.text,voice:`«${story.evidence.detail}»`,extra:`<div class="signal-comparison">${story.evidence.values.map((value,i)=>`<div class="evidence-strip${i===story.evidence.values.length-1?' is-good':''}"><b>ФАКТ ${i+1}</b><small>${value}</small></div>`).join('')}</div>`,actionLabel:story.arc?'Принять задание →':'Разобрать улику →',action:()=>setExtraStage(story.arc?3:2)});
+  if(stage===1)return renderStoryBeat({...common,frame:story.frames[1],status:'УЛИКА НАЙДЕНА',kicker:`ДЕЛО ${id} / ИЗМЕРЕНИЕ`,title:story.evidence.title,text:story.evidence.text,voice:`«${story.evidence.detail}»`,extra:`<div class="signal-comparison">${story.evidence.values.map((value,i)=>`<div class="evidence-strip${i===story.evidence.values.length-1?' is-good':''}"><b>${factLabel} ${i+1}</b><small>${value}</small></div>`).join('')}</div>`,actionLabel:story.arc?'Принять задание →':'Разобрать улику →',action:()=>setExtraStage(story.arc?3:2)});
   if(stage===2&&story.arc){setExtraStage(3);return;}
-  if(stage===2)return renderStoryBeat({...common,frame:story.frames[2],status:'ГИПОТЕЗА',kicker:`ДЕЛО ${id} / ОБУЧАЮЩИЙ РАЗБОР`,title:story.lesson.title,text:story.lesson.text,voice:story.lesson.voice,extra:modelMarkup(),actionLabel:state.modelDone?'Открыть верстак ремонта →':'Сначала пройти микропроверку',action:()=>{if(state.modelDone)setExtraStage(3);},onReady:()=>bindModel(id,state,queueSave)});
+  if(stage===2)return renderStoryBeat({...common,frame:story.frames[2],status:'ГИПОТЕЗА',kicker:`ДЕЛО ${id} / ОБУЧАЮЩИЙ РАЗБОР`,title:story.lesson.title,text:story.lesson.text,voice:story.lesson.voice,extra:modelMarkup(),actionLabel:state.modelDone?'Открыть верстак ремонта →':'Сначала пройти микропроверку',action:()=>{if(state.modelDone)setExtraStage(3);},onReady:()=>{
+    const update=()=>modelReading(comicIntro.querySelector('.nv-image'),id,state);
+    bindModel(id,state,()=>{update();queueSave();});
+    update();
+  }});
   if(stage===3)return renderStoryBeat({...common,frame:story.frames[3],status:'ПРОВЕРЯЕМ ГИПОТЕЗУ',kicker:`ДЕЛО ${id} / РЕМОНТ`,title:story.repair.title,text:story.repair.text,voice:'«Сначала сравни наблюдение с требованием. Выбери изменение и проверь свою гипотезу на устройстве».',extra:`<details class="repair-hint"><summary>Подсказка наставницы</summary><p>${story.repair.hint}</p></details>`,actionLabel:'Открыть верстак →',action:()=>openWorkbench(story.mission)});
   return renderFinale();
 }

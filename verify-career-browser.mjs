@@ -33,7 +33,7 @@ async function checkButtonContrast(selector){
  });assert(ratio>=4.5,`${selector}: contrast ${ratio.toFixed(2)}`);
 }
 async function edit(value,esp=false){const editor=page.locator(esp?'#esp-editor .cm-content':'#code-editor .cm-content');await editor.focus();await page.keyboard.press('ControlOrMeta+a');await page.keyboard.insertText(value);assert.equal((await state()).code,value);}
-async function enter(id){await page.locator(`.comic-intro-kicker`).filter({hasText:`ДЕЛО ${id}`}).waitFor();await action().click();await action().filter({hasText:'Принять задание'}).click();await action().filter({hasText:'Открыть верстак'}).click();await page.locator(['007','012'].includes(id)?'.program-builder:visible':'#esp-editor .cm-content').waitFor();}
+async function enter(id){await page.locator(`.comic-intro-panel-kicker`).filter({hasText:`ДЕЛО ${id}`}).waitFor();await action().click();await action().filter({hasText:'Принять задание'}).click();await action().filter({hasText:'Открыть верстак'}).click();await page.locator(['007','012'].includes(id)?'.program-builder:visible':'#esp-editor .cm-content').waitFor();}
 function builder(esp=false){return page.locator(esp?'#esp-program-builder':'#program-builder-mount');}
 async function assemble(kind){
  const ui=builder(kind==='esp32'),solution=blockSolutions[kind];

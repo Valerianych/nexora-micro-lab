@@ -10,6 +10,7 @@
     "check:menu-browser": "node verify-menu-browser.mjs",
     "check:rooftop-browser": "node verify-rooftop-browser.mjs",
     "check:finales-browser": "node verify-finales-browser.mjs",
+    "check:story-browser": "node verify-story-browser.mjs",
     "check:browser": "node verify-browser.mjs",
     "check:workspace": "node verify-workspace.mjs",
     "check:career": "node verify-career.mjs",

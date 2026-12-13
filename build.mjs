@@ -32,6 +32,7 @@ await cp('electricity-school.js','dist/electricity-school.js');
 await cp('story-practice.js','dist/story-practice.js');
 await cp('rooftop.js','dist/rooftop.js');
 for(const file of ['scene-audio.js','finales.js','finale-arduino.js','finale-esp.js'])await cp(file,'dist/'+file);
+for(const file of ['story-beats.js','story-live.js'])await cp(file,'dist/'+file);
 await cp('electricity-model.js','dist/electricity-model.js');
 await cp('progress.js','dist/progress.js');
 await cp('program-blocks.js','dist/program-blocks.js');

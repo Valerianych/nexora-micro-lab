@@ -1,0 +1,16 @@
+*{box-sizing:border-box}
+body{margin:0;display:grid;place-items:center;min-height:100svh;padding:clamp(10px,2vw,24px);background:radial-gradient(ellipse at 30% 10%,#213854,transparent 70%),#060e19;color:#edf6ff;font:15px system-ui,sans-serif}
+main{width:min(100%,960px);min-width:0}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+header b{font-size:15px}header b span{color:#b4cadf;font-weight:400}
+a{color:#cafa72;padding:12px 0;text-decoration:none}
+button,select{color:inherit;font:inherit;cursor:pointer}
+nav button,select{min-height:44px;background:#1a3046;border:1px solid #435974;padding:0 12px;border-radius:10px}
+nav button:hover,select:hover{background-color:#28425e}
+nav button{width:44px;font-size:21px}
+nav select{-webkit-appearance:none;appearance:none;color-scheme:dark;flex:1;min-width:0;text-align:center;font-size:16px;padding-right:25px;
+background-image:linear-gradient(45deg,transparent 50%,#b4cadf 50%),linear-gradient(135deg,#b4cadf 50%,transparent 50%);
+background-size:5px 5px;background-position:right 15px center,right 10px center;background-repeat:no-repeat}
+.rooftop{box-shadow:0 12px 60px #01081166}
+@media(max-width:500px){body{align-items:start}header,nav{margin-bottom:8px}nav{gap:5px}nav select{padding-left:4px}header b span{font-size:13px}}
+@media(max-width:355px){nav select{font-size:14px}}

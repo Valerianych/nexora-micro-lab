@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Сцены новеллы · Нексора</title>
+  <link rel="stylesheet" href="gallery.css?v=20261214-2">
+  <link rel="stylesheet" href="rooftop.css?v=20261213-1">
+  <link rel="stylesheet" href="story-live.css?v=20261214-2">
+  <style>
+    main{max-width:900px}
+    .nv-stage{border-radius:13px;overflow:hidden;box-shadow:0 12px 60px #01081166}
+    footer{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:12px}
+    #advance{color:#152507;border:0;border-radius:10px;font-weight:650;background:#cafa72;padding:10px 18px;min-height:44px}
+    #step{font-family:monospace;color:#c0d3e2}
+    .links{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#b1c6d9;margin-top:10px;gap:15px}
+    .links a{white-space:nowrap}
+    @media(max-width:500px){#advance{font-size:14px;padding-inline:12px}.links{font-size:12px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header><b>Нексора <span>· Сцены новеллы</span></b><a href="./">К игре →</a></header>
+    <nav aria-label="Выбор дела">
+      <button id="prev" aria-label="Предыдущее дело">←</button>
+      <select aria-label="Дело"></select>
+      <button id="next" aria-label="Следующее дело">→</button>
+    </nav>
+    <div id="preview"></div>
+    <footer><span id="step"></span><button type="button" id="advance"></button></footer>
+    <div class="links"><span>Демо без сохранения прогресса</span><a id="ending">Финал дела →</a></div>
+  </main>
+  <script type="module">
+    import {stories} from './story-beats.js';
+    import {mountPicture,shotImage} from './story-live.js';
+    const ids=Object.keys(stories),picker=document.querySelector('select');
+    const el=id=>document.getElementById(id);
+    const names=['Тихая лаборатория','Сирена смены','Код шлюза','Два вызова','Перегрев','Сбой тревоги','Первый заказ',
+      'Новый пропуск','Заряд батареи','Два датчика','Три ракурса','После ливня'];
+    for(const id of ids)picker.add(new Option(id+' · '+names[Number(id)-1],id));
+    const turn=d=>{location.hash=ids[(picker.selectedIndex+d+ids.length)%ids.length];};
+    function render(){
+      const [chapter,page]=location.hash.slice(1).split('/');
+      const id=ids.includes(chapter)?chapter:'001',list=stories[id];
+      const i=Number.isInteger(+page)&&+page>0&&+page<=list.length?+page-1:0;
+      const cue=list[i],{src,panel}=shotImage(cue);
+      picker.value=id;
+      document.title=picker.selectedOptions[0].text+' · Нексора';
+      const picture=document.createElement('div'),image=new Image();
+      if(panel!==undefined)picture.className='comic-sheet panel-'+panel;
+      image.width=1280;image.height=720;image.src=src;image.alt=picker.selectedOptions[0].text;
+      picture.append(image);
+      el('preview').replaceChildren(picture);
+      mountPicture(picture,{cue});
+      el('step').textContent='Кадр '+(i+1)+' / '+list.length;
+      el('advance').textContent=i+1<list.length?'Следующий кадр →':'Смотреть сначала ↺';
+      el('advance').onclick=()=>{location.hash=id+'/'+((i+1)%list.length+1);};
+      el('ending').href='finales.html#'+id;
+    }
+    el('prev').onclick=()=>turn(-1);
+    el('next').onclick=()=>turn(1);
+    picker.onchange=()=>{location.hash=picker.value;};
+    addEventListener('hashchange',render);
+    render();
+  </script>
+</body>
+</html>
