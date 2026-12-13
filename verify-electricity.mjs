@@ -81,5 +81,8 @@ for(const circuit of [
   [wire('uno:13','led:A'),wire('led:C','r:2'),wire('r:1','uno:GND.3')],
 ])assert.equal(inspectCircuit(circuit).led?.source,'uno:13');
 assert.equal(inspectCircuit([wire('uno:13','led:A'),wire('led:C','uno:GND.2')]).error?.includes('резистора'),true);
+const bridgedLED=inspectCircuit([...normal,wire('led:A','led:C')]);
+assert.equal(bridgedLED.led,null);
+assert.match(bridgedLED.error,/равно нулю/);
 assert.equal(inspectCircuit([wire('uno:13','r:1')]).reason.includes('Подключи Arduino D13'),false);
 console.log('PASS electricity experiments, current/polarity/return paths, power versus GPIO, evidence-gated progress, storage merge and both resistor placements on the real workbench.');

@@ -1,5 +1,6 @@
 import {inspectCircuit,inspectSensor} from './engine.js';
 import {displayPin,pinDescription} from './circuit-labels.js';
+import {wiringDiagnosis} from './wiring-diagnosis.js';
 
 // The mentor reads a snapshot. Only the simulator decides whether a repair passes.
 export function mentorLevel({mission,independent,mode,esp}){
@@ -40,7 +41,8 @@ export function mentorHint(s,request='next'){
   }
   const {mission,selected,mode,wires,breadboard,guide,meter,code,running}=s;
   if(s.unavailable)return question('run','Не удалось загрузить инструменты. Оставь схему как есть и попробуй снова.',s.error);
-  const {n,led,error,reason,reversed}=inspectCircuit(wires,false,breadboard);
+  const circuit=inspectCircuit(wires,false,breadboard);
+  const {n,led,reason}=circuit;
   const output=codePin(code);
   const transfer=mode==='transfer';
   const inUse=id=>wires.some(w=>w.a===id||w.b===id);
@@ -60,15 +62,11 @@ export function mentorHint(s,request='next'){
     if(mission<2&&output&&selected!==output&&/^uno:\d+$/.test(selected))return question(selected,'Выбран '+outputName(selected)+'. Сравни его номер с ledPin в коде.',pinDescription(selected)+' Провод и программа должны использовать один и тот же вывод.');
     return hint(selected,displayPin(selected)+'. Выбери второй контакт или нажми этот ещё раз для отмены.',pinDescription(selected),'watch');
   }
-  if(guide?.hint&&guide.kind==='error')return question(guide.focus==='output'?guide.source:'code',guide.other!=null?'Провод и импульсы на разных выводах. Сверим их?':'Сравни две линии сигнала. Нажми на меня, чтобы разобрать причину.',guide.hint);
+  const issue=wiringDiagnosis(s,circuit,output,!s.compileError&&(request==='error'||Boolean(s.error)));
+  if(issue)return issue;
   if(s.compileError)return question('code','Скетч пока не запустился. Сначала загляни в редактор.',s.compileError);
-  if(error)return question(n.same('uno:5V','uno:GND.2')?'uno:5V':'r',n.same('uno:5V','uno:GND.2')?'Между 5V и GND есть прямое соединение. Проверь его.':'Посмотри, проходит ли ток через резистор.',error);
-  if(mission<2&&wires.length){
-    const from=['uno:5V','uno:13','uno:12','uno:2'].find(p=>n.same(p,'led:C'));
-    if(!led&&(from||reversed))return question('led:C','К выходу идёт C. Вспомни, где должен быть анод.','У светодиода есть полярность. Вывод A должен быть со стороны более высокого уровня, C — со стороны GND.');
-    if(led?.source==='uno:5V')return question('uno:5V','Свет от 5V будет постоянным. Какой вывод слушает программу?','Команда digitalWrite управляет цифровым выходом. На 5V она не действует.');
-  }
-  if(transfer&&led?.source!=='uno:12')return question('uno:12','Второй маяк ждёт сигнал на D12. Что потребуется изменить?','Сначала посмотри, откуда идёт сигнальный провод. Затем проверь номер выхода в скетче.');
+  if(guide?.hint&&guide.kind==='error')return question(guide.focus==='output'?guide.source:'code',guide.other!=null?'Провод и импульсы на разных выводах. Сверим их?':'Сравни две линии сигнала. Нажми на меня, чтобы разобрать причину.',guide.hint);
+  if(transfer&&!led)return question('uno:12','Второй маяк ждёт сигнал на D12. Что потребуется изменить?','Сначала посмотри, откуда идёт сигнальный провод. Затем проверь номер выхода в скетче.');
   if(led&&mission<2&&output&&led.source!==output)return question('code','Провод на '+outputName(led.source)+', в ledPin записано '+output.slice(4)+'. Куда уйдёт сигнал?','Сопоставь место подключения с номером в коде. Мультиметр поможет найти вывод с импульсами.');
   if(!led){
     if(!wires.length&&mission===0&&output)return hint(output,'Видишь ledPin = '+output.slice(4)+' в коде? Найди '+outputName(output)+' на Arduino и потяни провод за кружок.','Цифровые выходы подписаны буквой D. Тяни провод от одного кружка к другому или нажми на них по очереди.');

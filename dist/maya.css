@@ -73,6 +73,38 @@
 #sim-main .bench-bar .maya-target,#esp-workbench .bench-bar .maya-target{outline-color:#cdf666}
 @keyframes maya-halo{50%{box-shadow:0 0 0 10px #18bba449}}
 
+/* An outlined lead is still selectable and keeps the student's own colour. */
+#wires .maya-fault-line{
+  pointer-events:none;stroke:#c3113d;stroke-width:11;stroke-opacity:.95;stroke-dasharray:6 9;
+  filter:drop-shadow(0 0 2px #ff5c7859);
+}
+#wires .maya-fault-wire .wire-visible{filter:drop-shadow(0 0 1px #fff)}
+#sim-main #board .maya-fault-pin{
+  --mark:#cc173e;outline:3px solid var(--mark);outline-offset:2px;box-shadow:0 0 0 7px #fff;
+}
+#sim-main #board .maya-fault-pin.maya-gap{--mark:#af5600;outline-style:dashed}
+#board .maya-fault-pin::before{
+  content:"!";position:absolute;pointer-events:none;right:-15px;top:-17px;
+  display:grid;place-items:center;width:16px;height:16px;border-radius:50%;
+  background:var(--mark);color:#fff;font:bold 12px/1 Arial,sans-serif;box-shadow:0 0 0 2px white;
+}
+#board .top-pin.maya-fault-pin::before{right:-22px;top:-10px}
+#board .power-pin.maya-fault-pin::before{left:-20px;top:-12px}
+#board .breadboard-hole.maya-fault-pin{position:relative;z-index:2}
+#board .breadboard-hole.maya-fault-pin::before{display:none}
+#wire-list .maya-fault-wire{border-inline-start:3px solid #ff8194;padding-left:8px}
+#maya-layer #maya-speech.has-fault{border-color:#ff998b;box-shadow:0 2px 9px #5c172a36}
+#maya-speech.has-fault #maya-ask span{display:none}
+#maya-layer #maya-why:not([hidden]){
+  color:#ffb6a8;text-decoration:underline;text-underline-offset:3px;
+  font-size:12px;line-height:21px;font-weight:700;margin-bottom:2px;
+}
+#maya-layer.compact #maya-why{min-height:32px}
+#maya-call.has-fault .maya-portrait{border-color:#ffa391;box-shadow:0 0 0 3px #f563725c}
+#maya-content .maya-evidence{display:grid;gap:4px;padding:12px;border-radius:10px;background:#31293c;color:#fff4ec;font-size:14px;line-height:1.45}
+#maya-content .maya-evidence strong{color:#ffb5a4;font-size:13px}
+#maya-content small{color:#c3d6eb;font-size:13px;letter-spacing:normal;font-weight:400;line-height:1.45;margin-bottom:8px}
+
 /* The help book never overlays a circuit while the student is wiring it. */
 #maya-help{
   width:min(402px,calc(100% - 24px));max-height:86dvh;overflow:auto;overscroll-behavior:contain;
@@ -82,7 +114,7 @@
 #maya-help::backdrop{background:#07122699}
 #maya-help header{display:flex;align-items:center;padding:17px 18px;gap:13px;background:#1f3048;border-bottom:1px solid #35495f}
 #maya-help .maya-portrait{width:50px;height:50px;flex:none}
-#maya-help small{font-size:10px;color:#c4ec77;font-weight:700;letter-spacing:1.4px}
+#maya-help header small{font-size:10px;color:#c4ec77;font-weight:700;letter-spacing:1.4px}
 #maya-help h2{color:#fff;font-size:21px;letter-spacing:-.4px;margin:3px 0 0;line-height:1.15}
 #maya-content{padding:16px 18px 12px;display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
 #maya-content p{margin:0 0 9px;font-size:15px;line-height:1.48;color:#e3edf8;overflow-wrap:anywhere}

@@ -450,9 +450,8 @@ function pickPin(id){
   if(!selected){selectPin(id);maya?.react('pin');return;}
   addWire(selected,id);selectPin(null);
 }
-function wiringStatus(){
+function wiringStatus(circuit=inspectCircuit(wires,false,breadboard)){
   if(missions[mission]?.independent)return 'Соединения изменены.';
-  const circuit=inspectCircuit(wires,false,breadboard);
   if(mission!==0||board.clientWidth>=660||circuit.error)return circuit.reason;
   if(circuit.led)return 'Цепь замкнута. Сверь выход с ledPin в коде.';
   if(circuit.reversed)return 'Полярность LED обратная. Проверь A и C.';
@@ -506,6 +505,7 @@ function drawWires(){
   }
   currentPressed=null;
   displayCurrent();
+  maya?.paintWires();
 }
 function renderWires(){
   meter.close();
@@ -621,7 +621,7 @@ async function run(){
    sim=new Emulator(result.hex,wires.map(w=>({...w})),{breadboard,temperature,onChange:setLight,onSerial:char=>{serialText=(serialText+char).slice(-3000);},onFault:message=>{faultMessage=message;}});
    running=true;$('run').textContent='▶ Работает';$('run').disabled=true;$('check').disabled=false;$('runtime-status').textContent='Программа работает';parts.get('uno').element.ledPower=true;
    recordInputs();
-   log('Программа скомпилирована.\nВыполняется на виртуальном ATmega328P.');feedback(missions[mission]?.independent?(circuit.led?'Программа запущена. Проверь поведение устройства.':'Программа запущена. Светодиод не образует рабочую цепь.'):circuit.led&&!circuit.error?'Программа запущена. Наблюдай за сигналом на '+pinName(circuit.led.source)+'.':circuit.reason,circuit.led&&!circuit.error?'':'error');window.dispatchEvent(new CustomEvent('nexora:program-run',{detail:{mission,hasCircuit:Boolean(circuit.led)}}));
+   log('Программа скомпилирована.\nВыполняется на виртуальном ATmega328P.');feedback(missions[mission]?.independent?(circuit.led?'Программа запущена. Проверь поведение устройства.':'Программа запущена. Светодиод не образует рабочую цепь.'):circuit.led&&!circuit.error?'Программа запущена. Наблюдай за сигналом на '+pinName(circuit.led.source)+'.':wiringStatus(circuit),circuit.led&&!circuit.error?'':'error');window.dispatchEvent(new CustomEvent('nexora:program-run',{detail:{mission,hasCircuit:Boolean(circuit.led)}}));
    let previous=performance.now();
    function frame(now){
      if(!running||id!==runId)return;
@@ -660,7 +660,7 @@ async function checkMission(){
 
  const circuit=inspectCircuit(wires,false,breadboard);
  if(mission===FREE){feedback(circuit.reason,circuit.led?'success':'error');return;}
- if(!circuit.led||circuit.error){feedback(missions[mission]?.independent?'Проверка схемы не пройдена: проверь замкнутость цепи, полярность и наличие резистора.':circuit.reason,'error');return;}
+ if(!circuit.led||circuit.error){feedback(missions[mission]?.independent?'Проверка схемы не пройдена: проверь замкнутость цепи, полярность и наличие резистора.':wiringStatus(circuit),'error');return;}
  if(!running||!sim){feedback('Сначала запусти программу и дай устройству поработать.');return;}
  if(mission<2){
    const result=readBlink(circuit.led.source,sim.cpu.cycles/16000000);
@@ -777,7 +777,7 @@ maya=mountMaya({board,stage,pins,read:()=>{
   const result=$(esp?'esp-messages':'feedback');
   const error=result?.classList.contains('error')?result.textContent:'';
   if(esp)return {esp,error,independent:$('esp-workbench').classList.contains('is-independent')};
-  return {mission,esp,error,unavailable:compilerUnavailable(error),independent:missions[mission]?.independent,mode:workbenchMode,
+  return {mission,esp,error,ledActive:running&&!!sim?.transitions.length,unavailable:compilerUnavailable(error),independent:missions[mission]?.independent,mode:workbenchMode,
     wires,breadboard,code:currentCode(),running,selected,meter:meter.active,guide:diagnosis,compileError:compileDiags[0]?.message};
 }});
 initCodeEditor();loadMission(restoredWorkshop.activeIndex,{mode:restoredWorkshop.mode});savingReady=true;renderWires();Promise.all([...parts.values()].map(p=>p.element.updateComplete)).then(refreshCanvas);

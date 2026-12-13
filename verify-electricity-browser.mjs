@@ -27,6 +27,7 @@ try{
   await page.locator('#start-game').click();
   async function visibleFrame(label){
     const newest=page.locator('.comic-intro-panel.is-new');
+    await newest.locator('.comic-intro-image').waitFor({state:'visible'});
     await newest.evaluate(node=>Promise.all(node.getAnimations().map(anim=>anim.finished)));
     const shot=await newest.locator('.comic-intro-image').boundingBox();
     assert.ok(shot.y>=-5&&shot.y+shot.height<=844,label);

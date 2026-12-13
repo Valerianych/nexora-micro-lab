@@ -86,12 +86,52 @@ async function verify(width){
     if(mobile)assert.ok(await page.evaluate(()=>document.querySelector('#maya-layer').getBoundingClientRect().top>=document.querySelector('.bench-bar').getBoundingClientRect().bottom),'full mobile guide stays below the controls');
     if(!mobile)assert.ok(Math.abs((await el('#maya-actor').boundingBox()).x-x)>100);
     if(width===320)assert.equal(await el('#maya-actor').evaluate(n=>n.getAnimations({subtree:true}).length),0);
+    // An unfinished circuit is not a mistake. Putting C on the positive
+    // side is. The marked lead must stay selectable after a redraw.
+    const markers=el('.maya-fault-pin,.maya-fault-wire,.maya-fault-line');
+    assert.equal(await markers.count(),0);
+    await tap(pin('r:2'));await tap(pin('led:C'));await line('катод C');
+    const wrong=await state();
+    assert.equal(await hints(),1);
+    assert.equal(await el('.pin.maya-fault-pin').getAttribute('data-pin'),'led:C');
+    assert.match(await el('#wire-list .maya-fault-wire').textContent(),/Резистор 2.*Светодиод C/);
+    if(mobile)await tap(el('#maya-locate'));
+    else await el('[data-part="r"] .part-title').press('ArrowDown');
+    await clearPins();await shot('fault');
+    const lead=el('#wires .maya-fault-wire');
+    assert.equal(await lead.locator('.maya-fault-line').getAttribute('d'),await lead.locator('.wire-hit').getAttribute('d'));
+    await tap(el('#maya-why'));await el('.maya-evidence').waitFor();
+    assert.match(await el('.maya-evidence').innerText(),/Резистор 2 ↔ Светодиод C/);
+    assert.match(await el('#maya-content p').innerText(),/анода A/);
+    await shot('why');await menuItem('Показать на верстаке');
+    assert.deepEqual((await state()).wires,wrong.wires);
+    assert.equal(await hints(),2);
+    await clearPins();
+    const point=await lead.locator('.wire-hit').evaluate(path=>{
+      for(const ratio of [.5,.65,.8,.35,.2]){
+        const {x,y}=path.getPointAtLength(path.getTotalLength()*ratio).matrixTransform(path.getScreenCTM());
+        if(document.elementFromPoint(x,y)===path)return {x,y};
+      }
+    });
+    assert.ok(point,'a tap must hit the original wire through the marker');
+    if(mobile)await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
+    await tap(el('#delete-selected-wire'));await line('светодиод');
+    assert.equal(await markers.count(),0);
+    assert.equal((await state()).wires.length,1);
     await tap(pin('r:2'));await line('анод');
     if(mobile)await tap(el('#maya-locate'));
     await tap(pin('led:A'));await line('GND');
+    assert.equal(await markers.count(),0);
+    await tap(el('#check'));await line('разомкнута');
+    assert.deepEqual((await el('.pin.maya-gap').evaluateAll(ns=>ns.map(n=>n.dataset.pin))).sort(),['led:C','uno:GND.2']);
+    assert.equal(await el('.maya-fault-wire').count(),0);
+    if(mobile)assert.ok(await page.evaluate(()=>document.querySelector('#maya-layer').getBoundingClientRect().top>=document.querySelector('.bench-bar').getBoundingClientRect().bottom),'Maya is visible below long diagnostics');
+    await clearPins();
+    await shot('gap');
     await tap(pin('led:C'));await line('катод');
     if(mobile)await tap(el('#maya-locate'));
     await tap(pin('uno:GND.2'));await line('замкнута');
+    assert.equal(await markers.count(),0);
     assert.deepEqual((await state()).wires.map(w=>[w.a,w.b]),[['uno:13','r:1'],['r:2','led:A'],['led:C','uno:GND.2']]);
     await clearPins();
     await tap(el('#run'));
@@ -139,7 +179,7 @@ async function verify(width){
       await tap(el('#maya-call'));await menuItem('Помоги найти');
       assert.match(await el('#maya-content p').innerText(),/земли|возвращается/);
       await page.keyboard.press('Escape');
-      assert.equal(await hints(),2);
+      assert.equal(await hints(),3);
     }
     await tap(el('#maya-call'));await menuItem('Попробую самостоятельно');
     await el('#maya-layer').waitFor({state:'hidden'});
