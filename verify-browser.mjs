@@ -1,11 +1,12 @@
+import {playFinale} from './play-finale.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {missions} from './lessons.js';
 
-// Only cases 001–002 are fixture progress. Every new case is completed through
-// the UI, real browser compiler, real wiring and the production task checker.
+// Resume at the siren repair. Cases 002–006 use the browser compiler,
+// real wiring, the production task checker and the interactive endings.
 const port=process.env.NEXORA_TEST_PORT||'8087';
 const server=spawn(process.execPath,['serve.mjs'],{cwd:import.meta.dirname,env:{...process.env,PORT:port},stdio:['ignore','pipe','pipe']});
 await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);server.once('exit',code=>reject(Error(`Server exited: ${code}`)));});
@@ -17,7 +18,7 @@ page.setDefaultTimeout(20000);
 page.on('pageerror',error=>errors.push(error.message));
 page.on('response',response=>{if(response.status()>=400)missing.push(`${response.status()} ${response.url()}`);});
 const out=process.env.NEXORA_TEST_ARTIFACTS||'/tmp/nexora-browser-check';await mkdir(out,{recursive:true});
-const fixture={version:1,game:{started:true,activeCase:'003',unlockedCases:['001','002','003'],completedCases:['001','002'],skills:['circuit','variables','types','conditions','loops'],introDone:true,caseStage:0,caseReached:0,room:'briefing',unlocked:['briefing'],score:180},workshop:{completed:[0,1,2,3],drafts:{}}};
+const fixture={version:1,game:{started:true,activeCase:'002',unlockedCases:['001','002'],completedCases:['001'],skills:['circuit','variables','types','conditions'],introDone:true,case2Stage:4,case2Reached:4,traceComplete:true,room:'server',unlocked:['briefing','workshop','server'],score:145},workshop:{completed:[0,1,2],drafts:{}}};
 await page.addInitScript(fixture=>{if(!sessionStorage.getItem('fixture-installed')){localStorage.setItem('nexora-progress-v1',JSON.stringify(fixture));sessionStorage.setItem('fixture-installed','yes');}},fixture);
 const action=()=>page.locator('[data-story-action]');
 const read=()=>page.evaluate(()=>window.nexoraWorkshop.getState());
@@ -27,7 +28,14 @@ async function connect(a,b){await pin(a).click();await pin(b).click();}
 async function source(text){await page.locator('.cm-content').focus();await page.keyboard.press('ControlOrMeta+a');await page.keyboard.insertText(text);assert.equal((await read()).code,text);}
 async function run(seconds=0){await page.locator('#run').click();await page.waitForFunction(()=>window.nexoraWorkshop.getState().running||!document.querySelector('#run').disabled,null,{timeout:90000});assert.equal((await read()).running,true,await page.locator('#console').innerText());if(seconds)await page.waitForFunction(seconds=>parseFloat(document.querySelector('#sim-time').textContent)>=seconds,seconds,{timeout:60000});}
 async function checkFailure(){await page.locator('#check').click();await page.waitForFunction(()=>document.querySelector('#feedback').classList.contains('error'),null,{timeout:90000});assert.equal(await page.locator('.mission-transition').count(),0);}
-async function checkSuccess(){await page.locator('#check').click();await page.locator('.mission-transition-action').waitFor({timeout:150000});await page.locator('.mission-transition-action').click();await page.locator('.mission-transition').waitFor({state:'detached'});}
+async function checkSuccess(id){
+  await page.locator('#check').click();
+  await playFinale(page,id);
+  const {game}=await progress();
+  const pattern=missions[Number(id)+1].pattern;
+  if(pattern)assert.deepEqual(game.repairResult.durations.map(s=>Math.round(s*100)),pattern.map(s=>Math.round(s*100)));
+  assert.equal(await page.locator('.mission-transition').count(),0);
+}
 async function enterWorkbench(){await action().filter({hasText:'Перейти к ремонту'}).click();await action().filter({hasText:'Открыть верстак'}).click();await page.locator('.cm-content').waitFor();}
 async function closeFolder(id){await action().filter({hasText:'Закрыть папку'}).click();if(id!=='006'){await page.locator('.case-reveal-primary').click();}else {await page.locator('.case-reveal-later').click();await page.locator('#archive-modal[open]').waitFor();}}
 async function contrast(){
@@ -45,6 +53,12 @@ async function contrast(){
 }
 try{
   await page.goto(`http://127.0.0.1:${port}`);await page.waitForFunction(()=>window.nexoraWorkshop);
+  await action().filter({hasText:'Исправить код на верстаке'}).click();
+  await page.locator('.cm-content').waitFor();
+  await connect('Arduino D13','Резистор 1');await connect('Резистор 2','Светодиод A (+)');await connect('Светодиод C (−)','Arduino GND');
+  await source(missions[3].code.replace('i < 2','i < 3'));
+  await run(5.5);await checkSuccess('002');await closeFolder('002');
+  console.log('PASS case 002: real siren trace → broadcast → next case');
   for(const [id,index] of [['003',4],['004',5],['005',6],['006',7]]){
     await action().filter({hasText:'Осмотреть устройство'}).click();
     await action().filter({hasText:'Разобрать улику'}).click();
@@ -74,7 +88,6 @@ try{
     assert.ok((await page.locator('.lesson h1').innerText()).length>5);
     assert.match(await page.locator('.goal p').innerText(),id==='005'?/35/:id==='004'?/600/:/500/);
     if(id==='003'){
-      await connect('Arduino D13','Резистор 1');await connect('Резистор 2','Светодиод A (+)');await connect('Светодиод C (−)','Arduino GND');
       assert.equal((await read()).wires.length,3);
       // Click the physical path, then delete using the in-canvas controls.
       const point=await page.locator('.wire-visible').first().evaluate(path=>{const p=path.getPointAtLength(path.getTotalLength()*.5),r=path.ownerSVGElement.getBoundingClientRect();return {x:r.x+p.x,y:r.y+p.y};});
@@ -108,7 +121,7 @@ try{
       await page.locator('#stop').click();assert.equal(await page.locator('#run').isEnabled(),true,'automated test can be stopped');
       await run();
     }
-    await checkSuccess();
+    await checkSuccess(id);
     assert.ok((await progress()).game.completedCases.includes(id));
     console.log(`PASS case ${id}: model → wiring → reject defect → compile correction → real check → report`);
     await closeFolder(id);

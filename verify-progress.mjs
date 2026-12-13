@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import {readProgress,writeProgress,restoreGame,serializeGame,restoreWorkshop,PROGRESS_KEY} from './progress.js';
+import {readProgress,writeProgress,restoreGame,serializeGame,restoreWorkshop,caseSnapshot,PROGRESS_KEY} from './progress.js';
 import {loopTrace,analyzeSiren} from './case-two.js';
+import {finaleIds,pulseTiming} from './finales.js';
+import {caseIds} from './case-stories.js';
 
 const memory = new Map();
 const storage = {getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,value)};
@@ -16,6 +18,17 @@ const wire={a:'uno:13',b:'r:1',color:'#e04f50'};
 const code='void setup() {}\nvoid loop() { for (int i=0; i<3; i++) {} }';
 writeProgress('workshop',{activeIndex:3,mode:'repair',drafts:{3:{code,wires:[wire],step:2,breadboard:false},'3-observe':{code:'original',wires:[],step:0}},completed:[0,1,2]},storage);
 const restored = restoreGame(readProgress(storage).game);
+assert.deepEqual(finaleIds,caseIds.slice(1));
+assert.equal(restored.finaleStep,0);
+const checkpoint=caseSnapshot({...restored,finaleStep:2,repairResult:{count:2,durations:[.201,.199,.602,1.2]}});
+const resumed=restoreGame({...serializeGame(game),...checkpoint});
+assert.equal(resumed.finaleStep,2);
+assert.equal(restoreGame({...serializeGame(game),finaleStep:99}).finaleStep,0);
+const nominal=[200,200,600,1200];
+assert.deepEqual(pulseTiming(resumed.repairResult,nominal),[201,199,602,1200]);
+assert.deepEqual(pulseTiming(null,nominal),nominal);
+assert.deepEqual(pulseTiming(restored.observation,nominal),nominal);
+assert.deepEqual(pulseTiming({durations:[.2,.2]},nominal),nominal);
 assert.equal(restored.case2Stage,4);
 assert.equal(restored.view,'workbench');
 assert.equal(restored.traceComplete,true);

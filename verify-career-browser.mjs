@@ -1,3 +1,4 @@
+import {playFinale} from './play-finale.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
@@ -58,7 +59,7 @@ async function learn(index){
  await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.setViewportSize({width:1680,height:1050});
  console.log(`PASS case${index-1}: lesson feedback, independent code/wires, lesson progress and responsive layout`);
 }
-async function finish(id){await page.locator('.mission-transition-action').waitFor({timeout:150000});await page.locator('.mission-transition-action').click();await page.locator('.mission-transition').waitFor({state:'detached'});await action().filter({hasText:'Закрыть папку'}).click();assert((await progress()).game.completedCases.includes(id));if(id!=='012'){await page.locator('.case-reveal-primary').click();await page.locator('.case-reveal').waitFor({state:'detached'});}else await page.locator('#archive-modal[open]').waitFor();}
+async function finish(id){await playFinale(page,id);await action().filter({hasText:'Закрыть папку'}).click();assert((await progress()).game.completedCases.includes(id));if(id!=='012'){await page.locator('.case-reveal-primary').click();await page.locator('.case-reveal').waitFor({state:'detached'});}else await page.locator('#archive-modal[open]').waitFor();}
 try{
  await page.goto(`http://127.0.0.1:${port}`);await page.waitForFunction(()=>window.nexoraWorkshop);
  assert.equal(missions[6].sensor,true);assert.equal(missions[8].independent,true);

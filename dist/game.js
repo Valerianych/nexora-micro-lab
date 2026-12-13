@@ -1,6 +1,6 @@
 import {createStudyTools} from './study-tools.js';
 import {threadLead,threadClues} from './case-reflections.js';
-import {readProgress, writeProgress, restoreGame, serializeGame, signalSnapshot, caseSnapshot, clearWorkshop, clearProgress} from './progress.js?v=20261213-roof';
+import {readProgress, writeProgress, restoreGame, serializeGame, signalSnapshot, caseSnapshot, clearWorkshop, clearProgress} from './progress.js?v=20261214-1';
 import {CASE_MISSIONS, extraCases} from './case-stories.js';
 import {modelMarkup, bindModel} from './case-models.js';
 import {loopTrace} from './case-two.js';
@@ -8,7 +8,8 @@ import {createImageCache, createSceneGate, artSource} from './story-media.js?v=2
 import {createElectricitySchool} from './electricity-school.js?v=20261212-story';
 import {experiments,mountExperiment,mountRhythm,mountButton} from './story-practice.js';
 import {diagnosticChecks,normalizeCaseOne,normalizeBeacon,diagnosisComplete} from './case-one.js?v=20261213-roof';
-import {mountRooftop} from './rooftop.js?v=20261213-1';
+import {mountRooftop} from './rooftop.js?v=20261214-1';
+import {mountFinale,finaleAssets,finaleTitle} from './finales.js?v=20261214-1';
 const $ = (id) => document.getElementById(id);
 const siteMenu=$('site-menu'),menuToggle=$('site-menu-toggle');
 menuToggle.onclick=()=>{
@@ -49,7 +50,7 @@ const initialState = () => ({
   tookResistor: false,
   inspectedServer: false,
   inspectedButton: false,
-  final: false,
+  final: false, finaleStep:0,
   introStep: 0,
   introDone: false,
   journal: [], reports: {}, view: 'story', workbenchIndex: 0, workbenchMode: 'repair',
@@ -229,23 +230,25 @@ function presentStory(urls, commit) {
   return sceneGate.show(urls, () => { commit(); queueSave(); warmNextScenes(); });
 }
 function warmNextScenes() {
+  if(globalThis.navigator?.connection?.saveData)return;
   let names;
   if (!state.started) names = ['story-mentor-call','scene-briefing'];
   else if (state.activeCase === '002') {
     names = ['c2-dispatch-call','c2-siren-observe','c2-signal-evidence','c2-loop-explained','c2-program-repair','c2-siren-fixed'].slice(state.case2Stage + 1,state.case2Stage + 3);
   } else if (extraCases[state.activeCase]) {
-    names = extraCases[state.activeCase].frames.slice(state.caseStage + 1,state.caseStage + 3);
+    if(state.caseStage===3)return mediaCache.prefetch(finaleAssets(state.activeCase));
+    names = extraCases[state.activeCase].frames.slice(state.caseStage + 1,Math.min(4,state.caseStage + 3));
   } else if (!state.introDone) {
     names = ['story-mentor-call','scene-briefing','c1-reaching','c1-broken-board','scene-workshop'].slice(state.introStep + 1,state.introStep + 3);
   } else {
     const next = {briefing:['scene-workshop','c1-resistor-found'],workshop:state.completed.has(0)?['scene-server','c1-signal-inspect']:state.tookResistor?['c1-first-light','scene-server']:state.inspectedResistor?['c1-resistor-taken','c1-first-light']:['c1-resistor-found','c1-resistor-taken'],server:state.completed.has(1)?['c1-beacon-restored']:state.inspectedServer?['c1-signal-restored','c1-beacon-restored']:['c1-signal-inspect','c1-signal-restored'],roof:state.completed.has(2)?['c2-dispatch-call']:['c1-beacon-restored']};
     names = next[state.room] || [];
   }
-  if (!globalThis.navigator?.connection?.saveData) mediaCache.prefetch(names.map(name=>sceneArt[name]?.src || artSource(name)));
+  mediaCache.prefetch(names.map(name=>sceneArt[name]?.src || artSource(name)));
 }
 
 let storyAction = null;
-let leaveRooftop = null;
+let leaveFinale = null;
 let workbenchWaitTimer = null;
 let transitionTimer = null;
 
@@ -400,7 +403,7 @@ function renderCaseChrome() {
   setText('case-drawer-title', info.title);
   setText('case-drawer-description', `Цель: ${info.problem}`);
   const labels = info.id !== '001'
-    ? [['Входящее дело', 'Жалоба смены'], ['Осмотр', 'Измерить сигнал'], ['Мастерская', 'Разобрать и исправить'], ['Отчёт', 'Проверить результат']]
+    ? [['Входящее дело', 'Жалоба смены'], ['Осмотр', 'Измерить сигнал'], ['Мастерская', 'Разобрать и исправить'], ['Финал', 'Испытать устройство']]
     : [['Комната связи', 'Входящее дело'], ['Мастерская', 'Собрать цепь'], ['Серверная', 'Найти ритм сигнала'], ['Крыша', 'Финальный запуск']];
   document.querySelectorAll('.room').forEach((button, index) => {
     const title = button.querySelector('b');
@@ -428,7 +431,7 @@ function dismissCaseReveal() {
 }
 
 function resetCaseProgress({ resetScore = false } = {}) {
-  leaveRooftop?.();leaveRooftop=null;
+  leaveFinale?.();leaveFinale=null;
   sceneGate.cancel();
   clearTimeout(transitionTimer); storyAction=null;
   if (workbenchWaitTimer) { window.clearInterval(workbenchWaitTimer); workbenchWaitTimer = null; }
@@ -451,6 +454,7 @@ function resetCaseProgress({ resetScore = false } = {}) {
   state.inspectedButton = false;
   state.caseOne=normalizeCaseOne();
   state.final = false;
+  state.finaleStep=0;
   state.introStep = 0;
   state.introDone = false;
   state.case2Stage = 0;
@@ -783,14 +787,11 @@ function showReport(id) {
   const item = caseInfo(id), dialog = $('report-modal');
   $('report-title').textContent = `Дело ${id} · ${item.title}`;
   const entries = state.reports[id] || (id === state.activeCase ? state.journal : []);
-  const container = $('report-entries'); container.replaceChildren();
-  if(id==='001'){
-    const host=document.createElement('div');
-    container.append(host);
-    const saved=state.activeCase==='001'?state:state.caseSaves['001'];
-    const dispose=mountRooftop(host,{beacon:saved?.caseOne?.beacon});
-    dialog.addEventListener('close',dispose,{once:true});
-  }
+  const container = $('report-entries');
+  const saved=state.activeCase===id?state:state.caseSaves[id];
+  const dispose=id==='001'?mountRooftop(container,{beacon:saved?.caseOne?.beacon})
+    :mountFinale(container,{id,trace:saved?.repairResult});
+  dialog.addEventListener('close',dispose,{once:true});
   for (const item of entries) {
     const entry = document.createElement('div'); entry.className = 'case-entry active';
     const title = document.createElement('b'); title.textContent = item.title;
@@ -798,6 +799,7 @@ function showReport(id) {
     entry.append(title, text); container.append(entry);
   }
   dialog.showModal();
+  container.scrollTop=0;
 }
 
 function renderBriefing() {
@@ -907,7 +909,7 @@ function renderRoof() {
       comicIntro.hidden=false;
       comicIntro.className='comic-intro rooftop-scene';
       storyAction=()=>{if(state.final)completeCurrentCase();};
-      leaveRooftop=mountRooftop(comicIntro,{
+      leaveFinale=mountRooftop(comicIntro,{
         beacon:state.caseOne.beacon,flashes:state.caseOne.flashes,closed:state.final,
         summary:renderSkillSummary(),
         onFlash(times){
@@ -1000,7 +1002,7 @@ function renderExtraCase(){
   if(stage===2&&story.arc){setExtraStage(3);return;}
   if(stage===2)return renderStoryBeat({...common,frame:story.frames[2],status:'ГИПОТЕЗА',kicker:`ДЕЛО ${id} / ОБУЧАЮЩИЙ РАЗБОР`,title:story.lesson.title,text:story.lesson.text,voice:story.lesson.voice,extra:modelMarkup(),actionLabel:state.modelDone?'Открыть верстак ремонта →':'Сначала пройти микропроверку',action:()=>{if(state.modelDone)setExtraStage(3);},onReady:()=>bindModel(id,state,queueSave)});
   if(stage===3)return renderStoryBeat({...common,frame:story.frames[3],status:'ПРОВЕРЯЕМ ГИПОТЕЗУ',kicker:`ДЕЛО ${id} / РЕМОНТ`,title:story.repair.title,text:story.repair.text,voice:'«Сначала сравни наблюдение с требованием. Выбери изменение и проверь свою гипотезу на устройстве».',extra:`<details class="repair-hint"><summary>Подсказка наставницы</summary><p>${story.repair.hint}</p></details>`,actionLabel:'Открыть верстак →',action:()=>openWorkbench(story.mission)});
-  return renderStoryBeat({...common,frame:story.frames[4],status:'ДЕЛО ЗАКРЫТО',kicker:`ДЕЛО ${id} / ОТЧЁТ ПРИНЯТ`,title:story.ending.title,text:story.ending.text,voice:story.ending.voice,extra:renderSkillSummary(),actionLabel:'Закрыть папку и открыть архив →',action:completeCurrentCase});
+  return renderFinale();
 }
 
 function renderCaseTwo() {
@@ -1017,12 +1019,50 @@ function renderCaseTwo() {
   } else if (state.case2Stage === 4) {
     renderStoryBeat({...common,frame:'c2repair',status:'ПРОВЕРЯЕМ ГИПОТЕЗУ',kicker:'ДЕЛО 002 / РЕМОНТ',title:'Одно условие — другое поведение.',text:'Верни третью вспышку, изменив условие for в исходной программе. Сохрани вспышки и короткие паузы по 200 мс, а после цикла оставь delay(1000). Проверка измерит две полные серии на твоей схеме.',voice:'«Исправить текст — только гипотеза. Работающее устройство подтвердит её».',extra:'<details class="repair-hint"><summary>Нужна подсказка?</summary><p>Для трёх повторений счётчик должен успеть принять значения 0, 1 и 2. Подумай, с каким числом нужно сравнить i в условии «меньше».</p></details>',actionLabel:'Исправить код на верстаке →',action:()=>openWorkbench(3,{mode:'repair'})});
   } else {
-    renderStoryBeat({...common,frame:'c2fixed',status:'ДЕЛО ЗАКРЫТО',kicker:'ДЕЛО 002 / ОТЧЁТ ПРИНЯТ',title:'Теперь смена узнаёт сигнал.',text:'Причина: условие i < 2 разрешало только два повторения. Ты изменила границу цикла и проверила результат на устройстве. В двух полных сериях плата выдала по три коротких импульса.',voice:'«Мы знаем не только что работает, но и почему. Приложи измерения к делу».',extra:pulseStrip(state.repairResult?.count || 3,'ПОДТВЕРЖДЕНО НА ТВОЕЙ СХЕМЕ',true)+renderSkillSummary(),actionLabel:'Закрыть папку и увидеть следующее дело →',action:completeCurrentCase});
+    renderFinale();
   }
 }
 
+function renderFinale(){
+  const id=state.activeCase;
+  const siren=id==='002';
+  // A restored checkpoint still needs a passed workbench test.
+  if(!state.final&&!state.completed.has(CASE_MISSIONS[id][0])){
+    return siren?setCaseTwoStage(4):setExtraStage(3);
+  }
+  const report=siren?'Проверены две серии. В каждой три импульса по 200 мс, затем пауза 1200 мс.':extraCases[id].ending.report;
+  return presentStory(finaleAssets(id),()=>{
+    scene.dataset.room='roof';
+    scene.classList.remove('intro-active','scene-art-pending');
+    scene.classList.add('story-active');
+    setText('scene-location',finaleTitle(id));
+    setText('scene-status',state.final?'ДЕЛО ЗАКРЫТО':'ПРОВЕРКА НА МЕСТЕ');
+    comicIntro.hidden=false;
+    comicIntro.className='comic-intro rooftop-scene';
+    storyAction=()=>{if(state.final)completeCurrentCase();};
+    leaveFinale=mountFinale(comicIntro,{
+      id,closed:state.final,step:state.finaleStep,trace:state.repairResult,
+      recap:siren?'Теперь смена узнаёт все три сигнала. В журнале есть замеры с твоей платы.':extraCases[id].ending.voice,
+      summary:'<p>'+report+'</p>'+renderSkillSummary(),
+      onStep(step){state.finaleStep=step;saveGame();},
+      onFinish(){
+        if(state.final||state.activeCase!==id)return;
+        state.final=true;
+        state.finaleStep=0;
+        addClue(siren?'серия сирены восстановлена':'проверка устройства пройдена',siren?null:'акт проверки',35);
+        appendJournal('Результат испытания',report);
+        markCaseClosed();
+        updateMap();renderStats();
+        setText('scene-status','ДЕЛО ЗАКРЫТО');
+      }
+    });
+    comicIntro.querySelector('.fx-controls button,.fx-controls input,.fx-shots button:enabled')?.focus({preventScroll:true});
+    comicIntro.scrollIntoView({block:'nearest',behavior:'instant'});
+  });
+}
+
 function renderRoom() {
-  leaveRooftop?.();leaveRooftop=null;
+  leaveFinale?.();leaveFinale=null;
   renderCaseChrome();
   updateMap();
   if (state.activeCase === '002') { renderCaseTwo(); return; }
@@ -1125,13 +1165,12 @@ function showResetDialog(id=state.activeCase){
 }
 
 function showMissionTransition(mission, name) {
-  if(mission===2){
+  if(mission>=2){
     window.nexoraWorkshop?.close?.();
     return finishMission(mission);
   }
   finishMission(mission);
-  const story=extraCases[state.activeCase];
-  const result = story&&story.mission===mission ? {frame:story.frames[4],kicker:`ДЕЛО ${state.activeCase} / ПРОВЕРКА ПРОЙДЕНА`,title:story.ending.title,text:story.ending.text,voice:story.ending.voice} : missionResults[mission];
+  const result=missionResults[mission];
   if (!result) return;
   document.querySelectorAll('.mission-transition').forEach((transition) => transition.remove());
   window.nexoraWorkshop?.close?.();
@@ -1202,10 +1241,9 @@ function finishMission(mission) {
   state.completed.add(mission);
   const story=extraCases[state.activeCase];
   if(story&&story.mission===mission){
-    state.final=true;state.caseStage=4;state.caseReached=4;state.room='roof';state.unlocked.add('roof');
-    addClue('проверка устройства пройдена', 'акт проверки',35);
-    if(!wasComplete)appendJournal('Результат испытания',story.ending.report);
-    markCaseClosed();syncRoomButtons();renderStats();renderRoom();return;
+    state.caseStage=4;state.caseReached=4;state.room='roof';state.unlocked.add('roof');
+    if(!wasComplete)state.finaleStep=0;
+    syncRoomButtons();renderStats();saveGame();renderRoom();return;
   }
   if (mission === 0) {
     addClue('собранный маяк', 'схема питания', 35);
@@ -1221,14 +1259,12 @@ function finishMission(mission) {
     state.room = 'roof';
   } else if (mission >= 3) {
     if (state.activeCase === '002' && mission === 3) {
-      state.final = true;
-      addClue('серия сирены восстановлена', null, 35);
-      if (!wasComplete) appendJournal('10:18 / Серверная', 'Сирена повторяет три коротких импульса через цикл for.');
+      if (!wasComplete)state.finaleStep=0;
       if (!wasComplete && newSkills.length) appendJournal('Навык добавлен в дело', newSkills.map((id) => skillCatalog.find((skill) => skill.id === id)?.label).filter(Boolean).join(' · '));
       state.room = 'roof';
       state.case2Stage = 5; state.case2Reached = 5; state.unlocked.add('roof');
       syncRoomButtons();
-      markCaseClosed();
+      saveGame();
       renderStats();
       renderRoom();
       return;
@@ -1294,7 +1330,7 @@ window.addEventListener('nexora:mission-complete', (event) => {
   const allowed = state.activeCase === '001' ? mission >= 0 && mission < 3 : state.activeCase==='002' ? mission === 3 && state.case2Stage === 4 : mission===extraCases[state.activeCase]?.mission && state.caseStage===3;
   if (Number.isInteger(mission) && mission === state.workbenchIndex && allowed) {
     if(mission===2)state.caseOne.beacon=normalizeBeacon(event.detail.signal);
-    state.repairResult = mission === 3 ? signalSnapshot(event.detail.signal) : null;
+    state.repairResult = [3,4,5,7,8].includes(mission) ? signalSnapshot(event.detail.signal) : null;
     showMissionTransition(mission, event.detail.name);
   }
 });

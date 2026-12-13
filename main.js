@@ -17,7 +17,7 @@ import {createProgramBuilder} from './program-builder.js';
 import {matchesAlarmPattern,alarmTimingHint} from './alarm-timing.js';
 import {componentNames,pinLabel,displayPin,pinDescription,connectionMarkup,ledConnections} from './circuit-labels.js';
 import {readProgress, writeProgress, restoreWorkshop, clearWorkshop} from './progress.js';
-import {analyzeSiren} from './case-two.js';
+import {analyzeSiren,signalSeries} from './case-two.js';
 import {beaconResponse,restoreEditableFirstSketch} from './case-one.js';
 import {arduinoWords,serialWords,analyzeSketch,compilerDiagnostics,sketchSymbols} from './arduino-language.js';
 import {Compartment,EditorState,StateEffect,StateField} from '@codemirror/state';
@@ -704,6 +704,7 @@ async function checkMission(){
      }
      const trials=[{value:25,pressed:false,alarm:false,label:'обычный режим'},...(checkingMission===8?[{value:34,pressed:false,alarm:false,label:'ниже порога'}]:[]),{value:35,pressed:false,alarm:true,label:'ровно 35 °C'},{value:40,pressed:false,alarm:true,label:'только перегрев'},{value:25,pressed:true,alarm:true,label:'только кнопка'},{value:40,pressed:true,alarm:true,label:'обе причины'}];
      const pattern=missions[checkingMission].pattern;
+     let measuredSeries;
      for(const [index,trial] of trials.entries()){
        feedback(`Испытание ${index+1} из ${trials.length}: ${trial.label}. Проверяю сигнал…`);
        const test=new Emulator(hex,snapshot,{breadboard,temperature:trial.value});test.setButton(trial.pressed);
@@ -715,13 +716,14 @@ async function checkMission(){
          throw Error(`Не пройдено испытание «${trial.label}». ${trial.alarm?alarmTimingHint(intervals,pattern):'Без перегрева и нажатия свет должен быть выключен.'}`);
        }
        if(trial.alarm){
+         measuredSeries=signalSeries(test.transitions).at(-1);
          feedback(`Испытание ${index+1}: убираю обе причины. Текущая серия должна закончиться, а новая не начаться…`);
          test.setTemperature(25);test.setButton(false);const normalAt=test.cpu.cycles/16000000;
          if(!await advance(test,checkingMission===8?104000000:80000000))return;
          if(test.led||test.transitions.some(t=>t.time>normalAt+(checkingMission===8?2.6:2.5)))throw Error('После остывания и отпускания кнопки тревога продолжается. Заверши текущую серию и снова прочитай входы.');
        }
      }
-     stop();complete({count:trials.length});log('Пройдены все сочетания входов, включая границу 35 °C, и возврат к норме после каждой тревоги.');
+     stop();complete(measuredSeries);log('Пройдены все сочетания входов, включая границу 35 °C, и возврат к норме после каждой тревоги.');
    }catch(error){if(id!==runId)return;stop();feedback(error.message,'error');log(error.message);}
    return;
  }
@@ -748,7 +750,7 @@ async function checkMission(){
    const tail=changes.slice(-(pattern.length*2+1)),intervals=tail.slice(1).map((v,i)=>v.time-tail[i].time);
    const matched=pattern.some((_,offset)=>intervals.every((v,i)=>Math.abs(v-pattern[(offset+i)%pattern.length])<.025));
    const structure=mission===4?/\bfor\s*\(/.test(source)&&/\bdurations\s*\[\s*i\s*\]/.test(source):/\bvoid\s+blink\s*\(\s*int\s+/.test(source)&&/\bdelay\s*\(\s*duration\s*\)/.test(source);
-   if(matched&&structure)complete();else feedback('Ритм или конструкция программы пока не соответствуют заданию. Проверь длительности вспышек, паузы и изучаемую конструкцию.','error');
+   if(matched&&structure)complete(signalSeries(changes).at(-1));else feedback('Ритм или конструкция программы пока не соответствуют заданию. Проверь длительности вспышек, паузы и изучаемую конструкцию.','error');
    return;
  }
 

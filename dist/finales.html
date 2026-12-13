@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Финалы дел · Нексора</title>
+  <link rel="stylesheet" href="rooftop.css?v=20261213-1">
+  <link rel="stylesheet" href="finales.css?v=20261214-1">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;display:grid;place-items:center;min-height:100svh;padding:clamp(10px,2vw,24px);background:radial-gradient(ellipse at 30% 10%,#213854,transparent 70%),#060e19;color:#edf6ff;font:15px system-ui,sans-serif}
+    main{width:min(100%,960px);min-width:0}
+    header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+    header b{font-size:15px}header b span{color:#b4cadf;font-weight:400}
+    a{color:#cafa72;padding:12px 0;text-decoration:none}
+    button,select{color:inherit;font:inherit;cursor:pointer}
+    nav button,select{min-height:44px;background:#1a3046;border:1px solid #435974;padding:0 12px;border-radius:10px}
+    nav button:hover,select:hover{background:#28425e}
+    nav button{width:44px;font-size:21px}
+    nav select{-webkit-appearance:none;appearance:none;color-scheme:dark;flex:1;min-width:0;text-align:center;font-size:16px;padding-right:25px;
+      background-image:linear-gradient(45deg,transparent 50%,#b4cadf 50%),linear-gradient(135deg,#b4cadf 50%,transparent 50%);
+      background-size:5px 5px;background-position:right 15px center,right 10px center;background-repeat:no-repeat}
+    .rooftop{box-shadow:0 12px 60px #01081166}
+    @media(max-width:500px){body{align-items:start}header,nav{margin-bottom:8px}nav{gap:5px}nav select{padding-left:4px}header b span{font-size:13px}}
+    @media(max-width:355px){nav select{font-size:14px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header><b>Нексора <span>· Демо финалов</span></b><a href="./">К игре →</a></header>
+    <nav aria-label="Выбор финала">
+      <button id="prev" aria-label="Предыдущее дело">←</button>
+      <select aria-label="Дело"></select>
+      <button id="next" aria-label="Следующее дело">→</button>
+    </nav>
+    <div id="demo"></div>
+  </main>
+  <script type="module">
+    import {mountRooftop} from './rooftop.js?v=20261214-1';
+    import {mountFinale,finaleIds,finaleTitle} from './finales.js?v=20261214-1';
+    const ids=['001',...finaleIds],picker=document.querySelector('select'),host=document.getElementById('demo');
+    for(const id of ids)picker.add(new Option(id+' · '+(id==='001'?'Маяк на крыше':finaleTitle(id)),id));
+    let leave;
+    function open(){
+      leave?.();
+      const id=ids.includes(location.hash.slice(1))?location.hash.slice(1):'002';
+      picker.value=id;
+      document.title=picker.selectedOptions[0].text+' · Нексора';
+      leave=id==='001'?mountRooftop(host,{beacon:{input:2,output:12,pressHigh:false,branch:'if'}}):mountFinale(host,{id});
+    }
+    const turn=d=>{location.hash=ids[(picker.selectedIndex+d+ids.length)%ids.length];};
+    document.getElementById('prev').onclick=()=>turn(-1);
+    document.getElementById('next').onclick=()=>turn(1);
+    picker.onchange=()=>{location.hash=picker.value;};
+    addEventListener('hashchange',open);
+    open();
+  </script>
+</body>
+</html>

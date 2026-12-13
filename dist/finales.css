@@ -1,0 +1,194 @@
+/* Shared framing with the rooftop. Animated parts use the coordinate system
+   of the original 16:9 panel, also when the panel sits inside a report. */
+.finale{--aqua:#85f3fa;--amber:#ffd993;--glass:#0b1c2cec}
+.finale .rooftop-view{background:#122335;container-type:inline-size}
+.finale .rooftop-view:after{background:linear-gradient(#071321bf,transparent 23% 70%,#071523bc 86%,var(--night))}
+.fx-art,.fx-device{position:absolute;inset:0;pointer-events:none}
+.fx-art{background-size:cover;background-repeat:no-repeat}
+.fx-art.fx-sheet{background-size:200% 200%}
+.fx-device{z-index:1;isolation:isolate}
+.finale .rooftop-location{text-transform:uppercase;max-width:96%;font-size:clamp(11px,1.5cqw,14px)}
+.finale .rooftop-tools{justify-content:space-between}
+.finale .rooftop-tools output{color:#eafcfc;font:600 clamp(11px,1.65cqw,15px)/1.35 ui-monospace,Consolas,monospace;text-shadow:0 1px 5px #06141b}
+.finale .rooftop-dialogue{min-width:0}
+.finale .rooftop-dialogue p{min-height:0}
+.finale .rooftop-portrait.is-radio img{visibility:hidden}
+.finale .rooftop-portrait.is-radio:before{content:"";position:absolute;inset:24%;background:repeating-linear-gradient(90deg,var(--aqua) 0 8%,transparent 8% 18%);clip-path:polygon(0 42%,18% 30%,35% 12%,50% 35%,60% 0,72% 45%,90% 20%,100% 45%,100% 60%,76% 74%,60% 98%,46% 65%,35% 86%,18% 75%,0 60%)}
+.fx-controls{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;max-width:365px}
+.fx-controls:empty{display:none}
+.fx-controls button{
+  margin:0;padding:12px 15px;border-radius:11px;color:#edfbff;background:#263f53;
+  font:650 14px/1.3 system-ui,sans-serif;cursor:pointer;border:1px solid #54718b;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;
+}
+.fx-controls button:hover:enabled,.fx-controls button:focus-visible{background:#36546c}
+.fx-controls button:is(.fx-primary,[aria-pressed=true]){
+  color:#182811;background:var(--lime);border-color:#b9e66c;box-shadow:0 3px 0 #829e4a;min-width:148px;
+}
+.fx-controls button[aria-pressed]{min-width:0}
+.fx-controls button:is(.fx-primary,[aria-pressed=true]):enabled:hover{background:#dbff9b}
+.fx-controls button:active:enabled{transform:translateY(2px);box-shadow:none}
+.fx-controls button:disabled{background:#193345;color:#cde4ea;border-color:#385363;box-shadow:none;cursor:default;opacity:1}
+.fx-controls .fx-range{display:block;width:245px;max-width:100%;font-size:14px;color:#e5f4fe}
+.fx-range strong{float:right;color:var(--lime)}
+.fx-range input{display:block;width:100%;height:44px;margin:0;accent-color:var(--lime);cursor:pointer}
+.fx-range input:focus-visible{outline:2px solid var(--aqua)}
+.finale .rooftop-result details{min-width:0}
+.finale .rooftop-result details p{font:14px/1.55 system-ui,sans-serif;color:#d4e4ee;margin:0 0 10px}
+.finale .rooftop-result .accent{white-space:normal;max-width:100%}
+.finale .rooftop-result{flex-wrap:wrap}
+.finale .rooftop-result details[open]{flex:1 1 270px}
+.finale.fx-complete .rooftop-location:before{box-shadow:0 0 14px var(--lime)}
+.finale[data-finale="009"]:where(:not(.fx-complete)) .fx-controls{display:grid;grid-template-columns:repeat(2,1fr)}
+.finale[data-finale="010"]:where(:not(.fx-complete)) .fx-controls{display:grid;gap:0}
+@container(max-width:850px){
+  .finale .rooftop-footer{grid-template-columns:44px minmax(0,1fr);align-items:start;padding:11px 15px 18px;gap:12px}
+  .finale .rooftop-dialogue{font-size:15px}
+  .finale .fx-controls{grid-column:1/-1;width:100%;max-width:none;justify-content:stretch;gap:7px}
+  .finale .fx-controls button{flex:1;min-width:0;padding:11px 7px}
+  .finale .fx-controls .fx-range{width:100%}
+  .finale[data-finale="010"] .fx-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .finale[data-finale="009"] .fx-controls{grid-template-columns:repeat(4,1fr)}
+}
+@container(max-width:500px){
+  .finale .rooftop-footer{grid-template-columns:35px minmax(0,1fr);padding:10px 12px 14px;gap:10px}
+  .finale .rooftop-dialogue{font-size:14px}
+  .finale .rooftop-dialogue b{font-size:14px}
+  .finale .fx-controls button{font-size:13px}
+  .finale .rooftop-location{left:10px;top:8px;letter-spacing:.045em;gap:6px}
+  .finale[data-finale="009"] .fx-controls,.finale[data-finale="010"] .fx-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .finale .fx-range strong{display:block;float:none}
+  .finale .rooftop-tools{min-height:34px;bottom:-4px}
+  .finale .rooftop-tools output{padding-bottom:1px}
+}
+@container(max-width:320px){
+  .finale .rooftop-tools output{font-size:10px}
+  .finale .fx-controls button{font-size:12px}
+  .finale .rooftop-result{padding:10px}
+}
+
+/* 002. Paint a trace on the actual desk monitor as the loop advances. */
+.fx-scope{position:absolute;inset:15% 54% 44% 20%;transform:skewY(13deg);background:repeating-linear-gradient(#4adef512 0 1px,transparent 1px 12%),repeating-linear-gradient(90deg,#4adef512 0 1px,transparent 1px 12%),#062030;box-shadow:0 0 14px #41c2e485,inset 0 0 10px #081827;display:grid;place-items:center}
+.fx-wave{width:88%;height:40%;border-bottom:.38cqw solid #49b7b7;display:flex;gap:12%;align-items:end;justify-content:center}
+.fx-wave i{width:16%;height:100%}
+.fx-wave i.sent{background:linear-gradient(#cafa7240,#062030);border:.45cqw solid var(--lime);border-bottom:0;box-shadow:0 -.5cqw 1cqw #d2fb6a4d;animation:fx-grow .18s;transform-origin:bottom}
+@keyframes fx-grow{from{transform:scaleY(.04)}}
+.fx-siren,.fx-station,.fx-board-led{position:absolute;z-index:1}
+.fx-siren{left:11%;top:13.9%;width:2.9%;height:8.7%;border-radius:34%;background:repeating-linear-gradient(#183a36 0 8%,#344e56 8% 13%);box-shadow:0 0 2cqw #081b25}
+.is-lit .fx-siren,.lit .fx-station,.lit .fx-board-led{background:#f9fff3;box-shadow:0 0 1cqw .6cqw #e3ff7e,0 0 6cqw 2cqw #a3ff4cbd}
+
+/* 003. Two metal shutters reveal the pumping station behind the lock. */
+.fx-gate{position:absolute;inset:0;display:flex}
+.fx-gate div{flex:1;position:relative;background:linear-gradient(130deg,transparent 58%,#0616248a),repeating-linear-gradient(0deg,#314a5c 0,#223545 7cqw,#162533 7.3cqw,#537182 7.5cqw);border-right:1.4cqw solid #172330;transition:transform 1s cubic-bezier(.27,.75,.22,1)}
+.fx-gate div:after{content:"";position:absolute;inset:0 0 0 auto;width:2.1cqw;background:repeating-linear-gradient(45deg,#c59b51 0 2.2cqw,#182634 2.2cqw 4.4cqw)}
+.fx-gate div+div{scale:-1 1}
+.is-open .fx-gate div{transform:translateX(-96%)}
+.fx-lock{position:absolute;inset:32% auto auto 50%;transform:translateX(-50%);padding:1.5cqw;background:#0a1c2b;border:1px solid #7595a2;box-shadow:0 1.8cqw 3cqw #05111ab0;display:flex;gap:1cqw;border-radius:1.4cqw;transition:opacity .32s,top .5s}
+.fx-lock span{display:grid;place-items:center;gap:.45cqw;width:13cqw;padding:1.6cqw;background:#173248;border-radius:.7cqw;font:600 5cqw/1 monospace;color:#92b1bf}
+.fx-lock small{font-size:clamp(10px,2.4cqw,16px)}
+.fx-lock .set{color:var(--aqua)}
+.fx-lock .lit{background:var(--lime);color:#15283a;box-shadow:0 0 2cqw #d6ff96bb}
+.is-open .fx-lock{top:12%;opacity:0}
+
+/* 004. Light the receiving channel, keeping both live once connected. */
+.fx-radio{position:absolute;inset:0}
+.fx-radio span{position:absolute;top:50%;left:5%;display:flex;align-items:center;gap:1.2cqw;padding:1cqw 1.7cqw;border-radius:4cqw;background:#0a192be6;color:#edf6ff;font-size:clamp(12px,2.3cqw,22px);box-shadow:0 0 0 1px #8aa8bb88}
+.fx-radio span+span{top:42%;left:76%}
+.fx-radio span:before{content:"";width:1.4cqw;height:1.4cqw;border-radius:50%;background:#7890a3}
+.fx-radio .online:before,.fx-radio .ringing:before{background:var(--lime);box-shadow:0 0 1.6cqw var(--lime)}
+.fx-radio .ringing{animation:fx-ring .48s ease-out infinite}
+@keyframes fx-ring{from{outline:.8cqw solid var(--aqua)}to{outline:.2cqw solid transparent;outline-offset:7cqw}}
+
+/* 005. The fan itself, the surface lighting and the thermometer share a threshold. */
+.fx-fan,.fx-horizon{position:absolute;top:18%;left:10%;width:31%;aspect-ratio:1;border:1cqw solid #304658;border-radius:50%;background:radial-gradient(#294055,#071421 70%);box-shadow:0 0 0 .4cqw #0e1c2e,0 0 3cqw #031220}
+.fx-fan svg{display:block;width:100%;height:100%;fill:#85a2ac;stroke:#182836;stroke-width:1}
+.fx-fan circle{fill:#4c6574}
+.fx-fan circle+circle{fill:#ffb36b}
+.running .fx-fan{box-shadow:0 0 5cqw #6deafa92,inset 0 0 3cqw #49b9c066}
+.running .fx-fan svg{animation:fx-spin 1.1s linear infinite;fill:var(--aqua)}
+.running .fx-fan circle+circle{fill:#052b38}
+.fx-temperature{position:absolute;top:70%;left:16%;width:19%;padding:1cqw;border-radius:1cqw;font:700 clamp(13px,3cqw,26px)/1 monospace;color:var(--amber);background:#091620e8;text-align:center}
+.running .fx-temperature{color:var(--aqua)}
+@keyframes fx-spin{to{transform:rotate(360deg)}}
+
+/* 006. Separate input traces meet at the OR gate. */
+.fx-alarm{position:absolute;left:2.8%;top:28%;width:44%;aspect-ratio:300/140;background:#091b2bfa;box-shadow:0 0 0 1px #83a2b7;border-radius:1.6cqw}
+.fx-alarm svg{display:block;width:100%;height:100%;stroke:#436278;stroke-width:4}
+.fx-alarm b,.fx-alarm strong,.fx-alarm i{position:absolute;display:grid;place-items:center;transform:translateY(-50%)}
+.fx-alarm b{left:2%;width:29%;font-size:clamp(10px,1.8cqw,19px);font-weight:600;top:22%;height:33%;border-radius:.8cqw;background:#193749;color:#cce2eb}
+.fx-alarm b.fx-press{top:77%}
+.fx-alarm strong{left:50%;width:16%;top:50%;height:38%;color:var(--aqua);background:#284c5b;border-radius:1cqw;font:600 3cqw monospace}
+.fx-alarm i{width:11%;aspect-ratio:1;top:50%;right:7%;background:#4b6172;border-radius:50%;box-shadow:0 0 0 .6cqw #284354}
+.hot .heat-path,.pressed .press-path,.lit .out-path{stroke:var(--amber)}
+.hot .fx-heat,.pressed .fx-press{color:#222818;background:var(--amber)}
+.lit .fx-alarm i{background:#fffa99;box-shadow:0 0 2.6cqw 1cqw #ffb34e}
+@container(max-width:570px){.fx-alarm{top:29%;width:54%}.fx-alarm b{width:32%;left:0;font-size:clamp(9px,3cqw,14px)}}
+
+/* 007 and 008. Indicators sit on the breadboard; the badge is issued by Maya. */
+.fx-station,.fx-board-led{width:1.65%;height:4%;border-radius:45% 45% 20% 20%;background:#25402e;box-shadow:0 0 1cqw #172b32}
+.fx-station{left:57.05%;top:68%}
+.has-pass .fx-station{left:34%;top:72%}
+.fx-seal{position:absolute;bottom:19%;right:6%;opacity:0;color:var(--lime);border:.4cqw double currentColor;padding:1cqw 2cqw;letter-spacing:.08em;text-transform:uppercase;font:700 clamp(11px,2.5cqw,24px) monospace;background:#0c1c2ee6;border-radius:1cqw;transform:rotate(-6deg)}
+.signed .fx-seal{opacity:1;animation:fx-stamp .35s ease-out}
+@keyframes fx-stamp{from{opacity:0;transform:scale(1.45) rotate(-8deg)}}
+.fx-board-led{left:57.5%;top:64.5%}
+.accepted .fx-board-led{left:42.6%;top:68.5%}
+.fx-reader{position:absolute;top:20%;right:4%;width:30%;border-radius:1.6cqw;background:linear-gradient(124deg,#2c4b60eb,#0c1b2bed);padding:2cqw;border:1px solid #7398ab;display:grid;gap:1.25cqw;font:600 clamp(10px,1.95cqw,18px) monospace}
+.fx-reader i{height:5cqw;background:repeating-linear-gradient(90deg,#d9e8ea 0 .45cqw,transparent .45cqw .82cqw,#d9e8ea .82cqw 2cqw,transparent 2cqw 2.7cqw)}
+.lit .fx-reader i:before,.accepted .fx-reader i:before{content:"";display:block;width:100%;height:.5cqw;box-shadow:0 0 1cqw var(--lime);background:var(--lime);animation:fx-scan .5s both}
+.accepted .fx-reader{color:var(--lime);border-color:var(--lime)}
+@keyframes fx-scan{to{transform:translateY(4.5cqw)}}
+
+/* 009. Battery gauge and the three visible rotors on the fixed stand. */
+.fx-battery{position:absolute;top:17%;left:5%;width:21%;padding:1.55cqw;border:1px solid #6b8c99;border-radius:1.3cqw;background:var(--glass);text-align:center;font:700 clamp(12px,2.4cqw,20px)/1.2 monospace}
+.fx-battery div{position:relative;padding:.55cqw;border:.38cqw solid #bad0da;height:6.5cqw;border-radius:.9cqw;margin:0 1cqw 1cqw 0}
+.fx-battery div:after{content:"";position:absolute;left:100%;top:26%;height:48%;width:1cqw;background:#bad0da}
+.fx-battery i{display:block;width:0;height:100%;background:var(--amber);transition:width .25s ease}
+.running .fx-battery i{background:var(--lime)}
+.fx-rotors i{position:absolute;top:56.8%;left:24.6%;translate:-50% -50%;width:13%;height:3.7%;border-radius:50%;background:linear-gradient(transparent 42%,#9fb5bb73 43% 56%,transparent 57%);border:1px solid #d5ecff38}
+.fx-rotors i:nth-child(2){left:37.2%;top:57.2%;width:11%}
+.fx-rotors i:last-child{left:58.6%;top:57.4%;width:14%}
+.running .fx-rotors i{background:#e2ffff27;box-shadow:0 0 2cqw #a1fdff48}
+.running .fx-rotors i:before{content:"";position:absolute;top:50%;left:0;translate:0 -50%;width:100%;aspect-ratio:1;border-radius:50%;background:conic-gradient(transparent 40%,#94ffffab 50%,transparent 51% 90%,#94ffffab);animation:fx-rotor .7s linear infinite}
+@keyframes fx-rotor{from{transform:scaleY(.16) rotate(0)}to{transform:scaleY(.16) rotate(360deg)}}
+
+/* 010. The aircraft symbol is fixed. The horizon moves behind it. */
+.fx-horizon{left:58%;top:18%;overflow:hidden;border-color:#1d3448}
+.fx-horizon .fx-level{position:absolute;inset:-22%;background:linear-gradient(#104172cf,#286594eb 49.4%,#e0efff 49.6% 50.4%,#594837 50.6%,#211f29)}
+.fx-horizon b{position:absolute;top:50%;left:9%;height:.5cqw;width:82%;background:linear-gradient(90deg,var(--amber) 38%,transparent 38% 62%,var(--amber) 62%)}
+.fx-horizon b:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:3cqw;height:3cqw;border-radius:50%;border:.5cqw solid var(--amber)}
+.fx-horizon span{position:absolute;left:50%;transform:translateX(-50%);bottom:14%;font:600 clamp(11px,2.6cqw,26px) monospace}
+.level .fx-horizon{border-color:var(--aqua)}
+.level.clear .fx-horizon{border-color:var(--lime);box-shadow:0 0 4cqw #aaff6660}
+
+/* 011 and 012. Camera stills come from the same three quadrants as the workbench. */
+.fx-shots{position:absolute;left:5%;right:5%;top:31%;display:grid;grid-template-columns:repeat(3,1fr);gap:1.5cqw}
+.fx-shots button{border:1px solid #d5e5ee9e;background:#071c2edb;color:#e3eff7;display:block;padding:.65cqw;border-radius:1cqw;overflow:hidden;font:600 clamp(11px,2cqw,19px) monospace;opacity:1}
+.fx-shots button:disabled{opacity:1;cursor:default}
+.fx-shots button:enabled{pointer-events:auto;cursor:pointer}
+.fx-shots button:enabled:hover,.fx-shots button[aria-pressed=true]{border-color:var(--lime);background:#193433;color:var(--lime);box-shadow:0 0 0 .45cqw var(--lime)}
+.fx-shots i{display:block;width:100%;aspect-ratio:16/9;background-size:200% 200%;opacity:0}
+.fx-shots button:nth-child(2) i{background-position:right top}
+.fx-shots button:nth-child(3) i{background-position:left bottom}
+.fx-shots span{display:block;padding:.65cqw 0 .3cqw}
+.fx-shots .exposed i{opacity:1;animation:fx-shutter .36s ease-out}
+@keyframes fx-shutter{from{filter:brightness(1.7);clip-path:inset(40% 0)}to{filter:none;clip-path:inset(0)}}
+.finale[data-finale="012"] .fx-shots{left:40%;right:3%;top:auto;bottom:15%;gap:.85cqw}
+.finale[data-finale="012"] .fx-shots button{padding:.35cqw}
+.fx-route svg{width:100%;height:auto;color:#f5fff4;stroke-width:3;stroke-dasharray:8 6;filter:drop-shadow(0 1px 3px #0e222f)}
+.fx-route .fx-covered{stroke:var(--lime);stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .48s ease-in-out}
+.fx-route:has(i:first-of-type.active) .fx-covered{stroke-dashoffset:.46}
+.fx-route:has(i:nth-of-type(2).active) .fx-covered,.surveyed .fx-route .fx-covered{stroke-dashoffset:0}
+.fx-route i.aim:before,.blocked .fx-route i:first-of-type:before{content:"";position:absolute;inset:-1.4cqw;border:solid .35cqw var(--lime);border-radius:50%;animation:fx-focus .48s both}
+.blocked .fx-route i:first-of-type:before{border-color:#ff9854}
+@keyframes fx-focus{from{transform:scale(2.4);opacity:0}to{transform:scale(1);opacity:1}}
+.fx-route i{position:absolute;top:30.3%;left:22.2%;translate:-50% -50%;width:3cqw;height:3cqw;border:solid .38cqw #f7fbff;border-radius:50%;background:var(--glass);box-shadow:0 0 0 .6cqw #0d1d2b88}
+.fx-route i:nth-of-type(2){left:55%;top:32%}
+.fx-route i:last-child{left:82%;top:46.5%}
+.fx-route i.active{background:var(--lime);box-shadow:0 0 2cqw .8cqw #c8ff6d99}
+.blocked .fx-route i:first-of-type{background:#ff9854;box-shadow:0 0 3cqw 1cqw #ff8f55c9}
+.sent .fx-route,.sent .fx-shots{display:none}
+@media(prefers-reduced-motion:reduce){
+  .finale *,.finale *:before,.finale *:after{animation:none!important;transition:none!important}
+  .running .fx-rotors i:before{display:none}
+}

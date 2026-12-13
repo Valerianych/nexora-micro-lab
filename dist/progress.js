@@ -51,6 +51,7 @@ export function restoreGame(raw) {
   game.case2Stage = integer(raw.case2Stage, 0, 5);
   game.case2Reached = Math.max(game.case2Stage, integer(raw.case2Reached, 0, 5));
   game.caseStage = integer(raw.caseStage, 0, 4);
+  game.finaleStep = integer(raw.finaleStep,0,3);
   game.caseReached = Math.max(game.caseStage,integer(raw.caseReached,0,4));
   game.modelSeen = list(raw.modelSeen,[0,1,2,3,25,34,35,40,200,600]);
   game.modelValue = integer(raw.modelValue,0,600,0);
@@ -108,7 +109,7 @@ export function restoreWorkshop(raw, validPins, missionCount) {
   return {drafts, activeIndex, mode:raw?.mode === 'observe'&&activeIndex===3 ? 'observe' : raw?.mode==='transfer'&&activeIndex===0?'transfer':'repair', completed:new Set(list(raw?.completed,Array.from({length:missionCount},(_,i)=>i)))};
 }
 
-const caseFields = ['started','room','clues','inventory','unlocked','completed',...flags,'introStep','journal','view','workbenchIndex','workbenchMode','caseOne','case2Stage','case2Reached','observation','repairResult','traceStep','traceBound','caseStage','caseReached','modelSeen','modelValue','modelDone','modelSetting'];
+const caseFields = ['started','room','clues','inventory','unlocked','completed',...flags,'introStep','journal','view','workbenchIndex','workbenchMode','caseOne','case2Stage','case2Reached','observation','repairResult','traceStep','traceBound','caseStage','caseReached','finaleStep','modelSeen','modelValue','modelDone','modelSetting'];
 export function caseSnapshot(state){
   const serial=serializeGame(state);
   return Object.fromEntries(caseFields.filter(key=>key in serial).map(key=>[key,structuredClone(serial[key])]));
