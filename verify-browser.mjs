@@ -114,11 +114,11 @@ try{
     await closeFolder(id);
   }
   await page.locator('#close-archive').click();
-  await page.locator('#progress-settings').click();await page.locator('#replay-case').click();
+  await page.locator('#site-menu-toggle').click();await page.locator('#progress-settings').click();await page.locator('#replay-case').click();
   assert.equal((await read()).wires.length,0,'replay clears in-memory wires');assert.equal((await read()).code,missions[7].code,'replay restores initial code');
   await page.reload();await page.waitForFunction(()=>window.nexoraWorkshop);assert.equal((await read()).code,missions[7].code);assert.ok((await progress()).game.completedCases.includes('005'),'other case progress preserved');
   console.log('PASS replay and reload: old solution does not resurrect, other cases preserved');
-  await page.locator('#progress-settings').click();await page.locator('#reset-all').click();await page.locator('#confirm-reset-all').click();
+  await page.locator('#site-menu-toggle').click();await page.locator('#progress-settings').click();await page.locator('#reset-all').click();await page.locator('#confirm-reset-all').click();
   await page.reload();await page.waitForFunction(()=>window.nexoraWorkshop);assert.deepEqual((await progress()).game.completedCases,[]);assert.deepEqual((await progress()).game.unlockedCases,['001']);assert.equal((await read()).wires.length,0);assert.equal((await read()).code,missions[0].code);
   console.log('PASS full reset and reload');
   // Recheck the wire controls on a phone viewport without changing story progress.

@@ -13,6 +13,11 @@ try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],missing=[];
   page.setDefaultTimeout(25000);page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)missing.push(`${r.status()} ${r.url()}`);});
   const school=page.locator('#electricity-school'),progress=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('nexora-progress-v1')));
+  async function menuItem(id){
+    await page.locator('#site-menu-toggle').click();
+    await page.locator('#'+id).click();
+    assert.ok(await page.locator('#site-menu').isHidden());
+  }
   const option=(name,value)=>school.locator(`[data-electric-option="${name}"][data-value="${value}"]`),run=()=>school.locator('[data-electric-run]').click(),next=()=>school.locator('[data-electric-next]').click();
   async function observed(name,value){await option(name,value).click();await run();}
   async function explain(answer){await school.locator(`[data-electric-answer="${answer}"]`).click();assert.equal(await school.locator('[data-electric-next]').isDisabled(),false);}
@@ -33,9 +38,11 @@ try{
     assert.ok(shot.y>=-5&&shot.y+shot.height<=844,label);
   }
   for(let i=0;i<4;i++){
-    await page.locator('.is-new [data-intro-action]').waitFor();
+    // The previous panel remains in the DOM until the next image decodes.
+    const advance=page.locator(`.is-new[data-index="${i}"] [data-intro-action]`);
+    await advance.waitFor();
     await visibleFrame(`mobile frame ${i+1} is visible`);
-    await page.locator('.is-new [data-intro-action]').click();
+    await advance.click();
   }
   await page.locator('[data-diagnostic-check="program"]').waitFor();
   await visibleFrame('the workshop illustration opens above the evidence');
@@ -68,7 +75,7 @@ try{
     if(i===0){
       await page.reload();await desk.waitFor();
       assert.match(await desk.locator('[data-trial="0"]').innerText(),/0 мА/);
-      await page.locator('#electricity-open').click();
+      await menuItem('electricity-open');
       assert.equal(await school.locator('.electric-evidence .observed').count(),1);
       await school.locator('[data-electric-close]').click();
       await desk.waitFor();
@@ -312,13 +319,13 @@ try{
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('nexora-progress-v1')).game.activeCase==='002');
   assert.ok((await progress()).game.completedCases.includes('001'));
   // Replaying 001 clears its lesson and firmware while retaining other sections.
-  await page.locator('#case-archive').click();await page.locator('#case-list .case-card').filter({hasText:'Маяк замолчал'}).locator('.case-replay-action').click();await page.locator('#replay-case').click();
+  await menuItem('case-archive');await page.locator('#case-list .case-card').filter({hasText:'Маяк замолчал'}).locator('.case-replay-action').click();await page.locator('#replay-case').click();
   assert.deepEqual((await progress()).game.caseOne.checks,[]);assert.equal((await progress()).game.caseOne.transferDone,false);assert.equal((await progress()).workshop.drafts['0-transfer'],undefined);
   assert.deepEqual((await progress()).electricity.solved,[false,false,false,false]);
-  await page.locator('#electricity-open').click();assert.equal(await school.locator('[data-electric-page="1"]').isDisabled(),true);
+  await menuItem('electricity-open');assert.equal(await school.locator('[data-electric-page="1"]').isDisabled(),true);
   await school.locator('[data-electric-close]').click();
   // Check the optional standalone reference in a fresh replay as well.
-  await page.locator('#electricity-open').click();
+  await menuItem('electricity-open');
   await school.locator('[data-electric-run]').waitFor();assert.equal(await page.locator('body').evaluate(n=>n.classList.contains('workbench-open')),false);
   assert.equal(await school.locator('[data-electric-answer="1"]').isDisabled(),true);
   await observed('returnTo','open');await observed('returnTo','5v');
@@ -328,7 +335,7 @@ try{
   assert.match(await school.locator('.electric-answer-feedback').innerText(),/Сравни результаты/);
   await explain(1);await contained();await page.screenshot({path:`${out}/return-path.png`,fullPage:true});
   const saved=(await progress()).electricity;assert.equal(saved.solved[0],true);assert.equal((await progress()).game.activeCase,'001');
-  await page.reload();await page.locator('#electricity-open').click();
+  await page.reload();await menuItem('electricity-open');
   assert.equal(await school.locator('[data-electric-next]').isDisabled(),false);assert.equal(await school.locator('.electric-evidence .observed').count(),3);
   await next();await observed('forward',false);await observed('forward',true);await observed('placement','after');await explain(0);await next();
   await observed('resistance',0);assert.match(await school.locator('.electric-observation').innerText(),/повредить/);
@@ -350,13 +357,13 @@ try{
   assert.equal(await school.locator('.electric-flow').evaluate(el=>getComputedStyle(el).animationName),'none');
   await next();await school.locator('[data-electric-finish]').click();
   await page.setViewportSize({width:1440,height:1000});
-  await page.locator('#progress-settings').click();await page.locator('#reset-all').click();await page.locator('#confirm-reset-all').click();
+  await menuItem('progress-settings');await page.locator('#reset-all').click();await page.locator('#confirm-reset-all').click();
   await page.locator('#start-game').waitFor({state:'visible'});assert.equal((await progress()).electricity,undefined);
-  await page.locator('#electricity-open').click();assert.equal(await school.locator('.electric-evidence .observed').count(),0);
+  await menuItem('electricity-open');assert.equal(await school.locator('.electric-evidence .observed').count(),0);
   // Opening a lesson at the title screen does not advance the comic by keyboard.
   await page.keyboard.press('j');assert.equal(await page.locator('#case-drawer').isVisible(),false);
   await page.keyboard.press('Escape');assert.equal(await school.getAttribute('open'),null);
-  await page.locator('#study-open').click();
+  await menuItem('study-open');
   await page.locator('#study-file').setInputFiles('examples/beacon-d12.json');
   await page.locator('[data-study-apply]').click();
   await page.locator('body.workbench-open #meter-toggle').waitFor();

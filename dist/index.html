@@ -6,17 +6,31 @@
   <title>Нексора — дело о пропавшем сигнале</title>
   <meta name="description" content="Веб-квест о микроконтроллерах: расследуй аварию, собери схему и научи устройство работать.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23181f2e'/%3E%3Cpath d='M8 8v16M24 8v16M8 16h16' fill='none' stroke='%23c6f564' stroke-width='3'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=20261031-4"><link rel="stylesheet" href="workbench.css?v=20261212-3">
+  <link rel="stylesheet" href="style.css?v=20261213-2"><link rel="stylesheet" href="workbench.css?v=20261213-2">
   <link rel="stylesheet" href="story-practice.css?v=20261212-1">
   <link rel="stylesheet" href="maya.css?v=20261213-1">
   <link rel="stylesheet" href="wire-flow.css?v=20261212-1">
 </head>
 <body class="quest-mode">
-  <header id="site-header">
-    <a class="brand" href="./"><span class="brand-icon">Н</span> Нексора <span class="brand-sub" id="brand-case-sub">/ дело 001</span></a>
-    <span class="prototype">ВЕБ-КВЕСТ · ИНТЕРАКТИВНАЯ ИСТОРИЯ</span>
-    <div class="header-actions"><small id="save-status" role="status">Прогресс сохраняется в этом браузере</small><button id="electricity-open">Основы электрики</button><button id="case-archive">Архив дел</button><button id="study-open">Учебный прогресс</button><button id="progress-settings">Сброс</button><button id="about">О проекте</button></div>
-  </header>
+  <button type="button" id="site-menu-toggle" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5h18M3 12h18M3 18.5h18"/></svg>
+  </button>
+  <dialog id="site-menu" aria-label="Меню Нексоры">
+    <div class="menu-heading">
+      <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">Н</span>Нексора<span id="brand-case-sub">/ дело 001</span></a>
+      <button type="button" id="menu-close" aria-label="Закрыть меню" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <nav class="header-actions" aria-label="Разделы">
+      <button id="case-archive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M3 10h18"/></svg>Архив дел</button>
+      <button id="study-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 16v-4m6 4V8m6 8V4"/></svg>Учебный прогресс</button>
+      <button id="electricity-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg>Основы электрики</button>
+      <button id="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-4v.3"/></svg>О проекте</button>
+      <button id="progress-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3.3 11a9 9 0 1 1 2.4 7"/></svg>Сброс</button>
+    </nav>
+    <small id="save-status" role="status">Прогресс сохраняется в этом браузере</small>
+  </dialog>
 
   <section id="start-screen" aria-labelledby="start-title">
     <div class="start-noise"></div>
@@ -71,7 +85,7 @@
   <dialog id="report-modal" class="archive-modal"><button id="close-report" aria-label="Закрыть отчёт">×</button><div class="eyebrow">АРХИВ Нексора / ЗАКРЫТОЕ ДЕЛО</div><h2 id="report-title"></h2><div id="report-entries"></div></dialog>
   <dialog id="reset-modal" class="archive-modal reset-modal"><button id="close-reset" aria-label="Закрыть">×</button><div class="eyebrow">НАСТРОЙКИ ПРОГРЕССА</div><h2>Начать заново</h2><p id="reset-case-description" class="archive-lead">Можно повторить текущее дело или очистить весь учебный прогресс.</p><div class="reset-actions"><button id="replay-case" class="accent" type="button">Пройти это дело заново ↺</button><button id="reset-all" type="button">Сбросить всё</button></div><div id="reset-all-confirm" hidden class="reset-confirm"><b>Удалить весь прогресс?</b><p>Очистятся открытые дела, отчёты, навыки, код и провода.</p><button id="confirm-reset-all" class="danger" type="button">Да, сбросить всё</button><button id="cancel-reset-all" type="button">Отмена</button></div></dialog>
   <dialog id="modal"><button id="close-modal" aria-label="Закрыть">×</button><h2>Мастерская Нексора</h2><p>Веб-квест о микроконтроллерах: история, решения, улики и практическая сборка схемы. Верстак открывается внутри сюжета, когда стажёр получает доступ к мастерской.</p><p>Внутри эпизодов работает Arduino Uno, светодиод, резистор 220 Ом, кнопка и учебный фрагмент макетной платы. Код компилируется в браузере и выполняется эмулятором.</p><p>После самостоятельной аттестации Arduino открывается вторая арка: работа в компании, ESP32, датчики и разведывательный аппарат с камерой. ESP32 — учебная модель выполнения C++ и подключённых модулей, без полной эмуляции процессора или физики полёта.</p><a href="licenses.html" target="_blank" rel="noopener">Компоненты и лицензии →</a></dialog>
-  <script type="module" src="app.js?v=20261213-1"></script>
-  <script type="module" src="game.js?v=20261212-3"></script>
+  <script type="module" src="app.js?v=20261213-2"></script>
+  <script type="module" src="game.js?v=20261213-2"></script>
 </body>
 </html>

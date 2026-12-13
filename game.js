@@ -4,11 +4,29 @@ import {readProgress, writeProgress, restoreGame, serializeGame, signalSnapshot,
 import {CASE_MISSIONS, extraCases} from './case-stories.js';
 import {modelMarkup, bindModel} from './case-models.js';
 import {loopTrace} from './case-two.js';
-import {createImageCache, createSceneGate, artSource} from './story-media.js';
+import {createImageCache, createSceneGate, artSource} from './story-media.js?v=20261213';
 import {createElectricitySchool} from './electricity-school.js?v=20261212-story';
 import {experiments,mountExperiment,mountRhythm,mountButton} from './story-practice.js';
 import {diagnosticChecks,normalizeCaseOne,diagnosisComplete} from './case-one.js';
 const $ = (id) => document.getElementById(id);
+const siteMenu=$('site-menu'),menuToggle=$('site-menu-toggle');
+menuToggle.onclick=()=>{
+  siteMenu.showModal();
+  menuToggle.setAttribute('aria-expanded','true');
+};
+siteMenu.addEventListener('close',()=>{
+  menuToggle.setAttribute('aria-expanded','false');
+});
+siteMenu.addEventListener('keydown',event=>event.stopPropagation());
+// Close before the chosen section opens its own dialog. Its return focus
+// will be the visible menu button, including after a keyboard selection.
+siteMenu.addEventListener('click',event=>{
+  if(event.target.closest('button'))siteMenu.close();
+  else if(event.target===siteMenu){
+    const box=siteMenu.getBoundingClientRect();
+    if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)siteMenu.close();
+  }
+},true);
 const electricitySchool = createElectricitySchool({saved:readProgress().electricity,onChange:value=>writeProgress('electricity',value)});
 
 const initialState = () => ({

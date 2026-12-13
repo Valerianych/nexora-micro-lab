@@ -31,7 +31,7 @@ body[data-lesson=port],body[data-lesson=mask]{--hero:url("../art/c1-signal-inspe
 .art{background-position:center,center,50% 30%}
 body[data-lesson=pair] .art{background-position:center,center,50% 34%}
 .subject-line{display:flex;align-items:center;gap:6px 22px;flex-wrap:wrap}
-body[data-lesson=pair]{--hero:url("../art/c1-beacon-restored-1280.webp")}
+body[data-lesson=pair]{--hero:url("../art/c1-beacon-restored-1280.webp?v=20261213")}
 .mission{width:63%;max-width:900px}
 .eyebrow{font-weight:bold;text-transform:uppercase;letter-spacing:1.55px}
 h1{font-size:clamp(31px,2.9vw,46px);letter-spacing:-.042em;line-height:1.08;margin:6px 0 9px}

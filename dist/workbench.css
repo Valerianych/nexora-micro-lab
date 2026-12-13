@@ -1,8 +1,9 @@
 /* Keep the controls, the measured signal and the verdict in the same viewport. */
-body.workbench-open #site-header{min-height:54px;padding-block:8px}
+body.workbench-open{--menu-right:16px;--menu-top:5px}
+body.esp-open{--menu-top:14px;--menu-right:clamp(14px,3vw,44px)}
 #sim-main,#esp-workbench{--bench-offset:106px;--bench-green:#c8f36b}
 #sim-main{grid-template-rows:auto auto 1fr;align-content:start}
-#sim-main .sim-backbar{padding:9px 18px;gap:14px}
+#sim-main .sim-backbar{min-height:54px;padding:9px 74px 9px 18px;gap:14px}
 #sim-main .sim-backbar button{font-size:13px;padding:8px 11px}
 #board .part{touch-action:auto}
 #board button[data-pin],#board .press-button{touch-action:none;user-select:none;-webkit-touch-callout:none}
@@ -17,7 +18,7 @@ body.workbench-open #site-header{min-height:54px;padding-block:8px}
   box-shadow:0 6px 12px #0817231c;
 }
 #esp-workbench .bench-bar{grid-template-columns:max-content minmax(0,1fr);grid-template-areas:"actions result" "runtime result";margin:0 auto 16px;max-width:2300px;border-radius:10px}
-#esp-workbench .esp-backbar{margin-bottom:12px}
+#esp-workbench .esp-backbar{margin-bottom:12px;padding-right:60px}
 .bench-actions{grid-area:actions;display:flex;align-items:stretch;gap:7px}
 :is(#sim-main,#esp-workbench) .bench-actions button{
   margin:0;min-height:38px;white-space:nowrap;line-height:1.2;font-size:14px;
@@ -172,7 +173,10 @@ body.workbench-open #site-header{min-height:54px;padding-block:8px}
   #multimeter button{min-height:38px}
 }
 @media(max-width:760px){
+  body.workbench-open{--menu-right:12px}
+  body.esp-open{--menu-top:10px}
   #sim-main .sim-backbar{padding:9px 12px;align-items:center;gap:8px}
+  #sim-main .sim-badge{margin-right:52px;margin-left:auto}
   #sim-main .sim-backbar span:nth-child(2){font-size:13px}
   #sim-main .sim-backbar span:nth-child(2) b,#sim-main .lesson .intro{display:none}
   #sim-main .lesson h1{font-size:28px;letter-spacing:-1px;margin:9px 0}
@@ -185,6 +189,9 @@ body.workbench-open #site-header{min-height:54px;padding-block:8px}
   #sim-main .code-head span{font-size:11px}
   #sim-main .workspace-head>div{flex:1 0 52%}
   #sim-main #meter-toggle{padding:7px 9px;font-size:12px}
+}
+@media(max-width:385px){
+  #sim-main .sim-badge{margin:0 auto 0 0;order:4}
 }
 @media(max-width:620px){
   #sim-main .bench-bar,#esp-workbench .bench-bar{
