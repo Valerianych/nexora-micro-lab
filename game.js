@@ -1,13 +1,14 @@
 import {createStudyTools} from './study-tools.js';
 import {threadLead,threadClues} from './case-reflections.js';
-import {readProgress, writeProgress, restoreGame, serializeGame, signalSnapshot, caseSnapshot, clearWorkshop, clearProgress} from './progress.js';
+import {readProgress, writeProgress, restoreGame, serializeGame, signalSnapshot, caseSnapshot, clearWorkshop, clearProgress} from './progress.js?v=20261213-roof';
 import {CASE_MISSIONS, extraCases} from './case-stories.js';
 import {modelMarkup, bindModel} from './case-models.js';
 import {loopTrace} from './case-two.js';
 import {createImageCache, createSceneGate, artSource} from './story-media.js?v=20261213';
 import {createElectricitySchool} from './electricity-school.js?v=20261212-story';
 import {experiments,mountExperiment,mountRhythm,mountButton} from './story-practice.js';
-import {diagnosticChecks,normalizeCaseOne,diagnosisComplete} from './case-one.js';
+import {diagnosticChecks,normalizeCaseOne,normalizeBeacon,diagnosisComplete} from './case-one.js?v=20261213-roof';
+import {mountRooftop} from './rooftop.js?v=20261213-1';
 const $ = (id) => document.getElementById(id);
 const siteMenu=$('site-menu'),menuToggle=$('site-menu-toggle');
 menuToggle.onclick=()=>{
@@ -84,7 +85,7 @@ let primaryStoryAction=null,storyBarFrame=0;
 function syncStoryBar(){
   cancelAnimationFrame(storyBarFrame);storyBarFrame=requestAnimationFrame(()=>{
     primaryStoryAction=comicIntro?.querySelector('.is-new [data-intro-action], [data-story-action]');
-    const blocked=!state.started||document.body.classList.contains('workbench-open')||comicIntro.classList.contains('practice-scene')||document.querySelector('dialog[open],.case-reveal,.mission-transition');
+    const blocked=!state.started||document.body.classList.contains('workbench-open')||comicIntro.matches('.practice-scene,.rooftop-scene')||document.querySelector('dialog[open],.case-reveal,.mission-transition');
     const rect=primaryStoryAction?.getBoundingClientRect(),visible=rect&&rect.top>=0&&rect.bottom<=innerHeight-16;
     storyBar.hidden=Boolean(blocked||!primaryStoryAction||primaryStoryAction.disabled||visible);
     if(primaryStoryAction){const button=storyBar.querySelector('button');button.textContent=primaryStoryAction.textContent;button.disabled=primaryStoryAction.disabled;}
@@ -179,7 +180,7 @@ const sceneArt = {
     position: 'center', zoom: 1,
   },
   roof: {
-    src: artSource('c1-roof-arrival'),
+    src: artSource('c1-beacon-restored'),
     alt: 'Стажёр и Мая выходят к погасшему маяку на крыше',
     caption: 'КАДР 11 / ПОСЛЕДНИЙ ЭТАЖ',
     position: 'center', zoom: 1,
@@ -192,7 +193,7 @@ const sceneArt = {
   restored: { src: artSource('c1-first-light'), alt: 'Зелёный светодиод на собранной цепи оживает перед героиней и Маей', caption: 'КАДР 08 / ПЕРВЫЙ СВЕТ', position: '68% 56%', zoom: 1.12 },
   signal: { src: artSource('c1-signal-inspect'), alt: 'Героиня и Саша изучают неровные импульсы крупным планом', caption: 'КАДР 09 / ЧТО НЕ ТАК С РИТМОМ', position: '78% 42%', zoom: 1.3 },
   rhythm: { src: artSource('c1-signal-restored'), alt: 'На экране ровные зелёные импульсы, героиня и Саша радуются восстановлению сигнала', caption: 'КАДР 10 / СИГНАЛ ПРИНЯТ', position: '55% 42%', zoom: 1.08 },
-  button: { src: artSource('c1-button-inspect'), alt: 'Героиня осматривает кнопку и контроллер под пока погасшим маяком', caption: 'КАДР 12 / КНОПКА ЗАПУСКА', position: '74% 78%', zoom: 1.35 },
+  button: { src: artSource('c1-beacon-restored'), alt: 'Героиня осматривает кнопку и контроллер под пока погасшим маяком', caption: 'КАДР 12 / КНОПКА ЗАПУСКА', position: '74% 78%', zoom: 1.35 },
   final: { src: artSource('c1-beacon-restored'), alt: 'Героиня нажимает кнопку, зелёный маяк загорается над городом', caption: 'КАДР 13 / МАЯК ВОССТАНОВЛЕН', position: 'center', zoom: 1 },
   c2call: { src: artSource('c2-dispatch-call'), alt: 'Мая и стажёр слушают сообщение дежурного в диспетчерской', position: 'center' },
   c2observe: { src: artSource('c2-siren-observe'), alt: 'Стажёр осматривает сирену и контроллер на испытательном столе', position: 'center' },
@@ -237,13 +238,14 @@ function warmNextScenes() {
   } else if (!state.introDone) {
     names = ['story-mentor-call','scene-briefing','c1-reaching','c1-broken-board','scene-workshop'].slice(state.introStep + 1,state.introStep + 3);
   } else {
-    const next = {briefing:['scene-workshop','c1-resistor-found'],workshop:state.completed.has(0)?['scene-server','c1-signal-inspect']:state.tookResistor?['c1-first-light','scene-server']:state.inspectedResistor?['c1-resistor-taken','c1-first-light']:['c1-resistor-found','c1-resistor-taken'],server:state.completed.has(1)?['c1-roof-arrival','c1-button-inspect']:state.inspectedServer?['c1-signal-restored','c1-roof-arrival']:['c1-signal-inspect','c1-signal-restored'],roof:state.final?['c2-dispatch-call']:['c1-button-inspect','c1-beacon-restored']};
+    const next = {briefing:['scene-workshop','c1-resistor-found'],workshop:state.completed.has(0)?['scene-server','c1-signal-inspect']:state.tookResistor?['c1-first-light','scene-server']:state.inspectedResistor?['c1-resistor-taken','c1-first-light']:['c1-resistor-found','c1-resistor-taken'],server:state.completed.has(1)?['c1-beacon-restored']:state.inspectedServer?['c1-signal-restored','c1-beacon-restored']:['c1-signal-inspect','c1-signal-restored'],roof:state.completed.has(2)?['c2-dispatch-call']:['c1-beacon-restored']};
     names = next[state.room] || [];
   }
   if (!globalThis.navigator?.connection?.saveData) mediaCache.prefetch(names.map(name=>sceneArt[name]?.src || artSource(name)));
 }
 
 let storyAction = null;
+let leaveRooftop = null;
 let workbenchWaitTimer = null;
 let transitionTimer = null;
 
@@ -262,13 +264,7 @@ const missionResults = [
     text: 'Одно значение pauseMs изменило сразу две паузы. Маяк больше не сбивается — можно идти к финальной проверке.',
     voice: '«Вот зачем нужны переменные: меняешь одну коробку — меняется всё действие».'
   },
-  {
-    frame: 'final',
-    kicker: 'ЭПИЗОД 03 / СИСТЕМА ПРИНЯТА',
-    title: 'Маяк отвечает на нажатие.',
-    text: 'Программа выбрала правильную ветку if/else, и зелёный сигнал поднялся над городом. Дело почти закрыто.',
-    voice: '«Ты научилась не только собирать цепь, но и объяснять устройству, что делать».'
-  },
+  null, // Mission 2 goes straight from the checked board to the live rooftop.
   {
     frame: 'c2fixed',
     kicker: 'ДЕЛО 002 / НЕИСПРАВНОСТЬ УСТРАНЕНА',
@@ -399,7 +395,7 @@ function renderCaseChrome() {
   const info = caseInfo();
   setText('brand-case-sub', `/ дело ${info.id}`);
   setText('case-topbar-label', `ДЕЛО ${info.id} / ТЕКУЩАЯ СЦЕНА`);
-  setText('quest-title', info.id === '001' ? 'Тихая лаборатория' : info.title);
+  setText('quest-title', info.id === '001' ? (state.room==='roof'?'Маяк на крыше':'Тихая лаборатория') : info.title);
   setText('case-drawer-eyebrow', `ЖУРНАЛ ДЕЛА ${info.id}`);
   setText('case-drawer-title', info.title);
   setText('case-drawer-description', `Цель: ${info.problem}`);
@@ -432,6 +428,7 @@ function dismissCaseReveal() {
 }
 
 function resetCaseProgress({ resetScore = false } = {}) {
+  leaveRooftop?.();leaveRooftop=null;
   sceneGate.cancel();
   clearTimeout(transitionTimer); storyAction=null;
   if (workbenchWaitTimer) { window.clearInterval(workbenchWaitTimer); workbenchWaitTimer = null; }
@@ -615,7 +612,11 @@ function updateMap() {
   document.querySelectorAll('.room').forEach((button) => {
     const room = button.dataset.room;
     button.classList.toggle('active', room === state.room);
-    button.classList.toggle('complete', state.activeCase === '002' ? state.case2Reached > ({briefing:0,workshop:2,server:4,roof:5}[room]) || (room === 'roof' && state.final) : extraCases[state.activeCase] ? state.caseReached>({briefing:0,workshop:1,server:3,roof:4}[room])||(room==='roof'&&state.final) : state.completed.has({ workshop: 0, server: 1, roof: 2 }[room]));
+    const complete=room==='roof' ? state.final
+      : state.activeCase==='002' ? state.case2Reached>({briefing:0,workshop:2,server:4}[room])
+      : extraCases[state.activeCase] ? state.caseReached>({briefing:0,workshop:1,server:3}[room])
+      : state.completed.has({workshop:0,server:1}[room]);
+    button.classList.toggle('complete',complete);
     if (state.unlocked.has(room)) button.classList.remove('locked');
   });
 }
@@ -683,6 +684,7 @@ function renderStoryBeat({ room, location, status, frame, kicker, title, text, a
   comicIntro.className = 'comic-intro story-card';
   storyAction = action;
   comicIntro.innerHTML = `<div class="comic-intro-head"><div><span class="comic-intro-kicker">${kicker}</span><h2>Следующий шаг дела</h2></div><span class="comic-intro-count">${caption || image.caption || 'Нексора'}</span></div><div class="comic-intro-grid"><article class="comic-intro-panel story-beat-panel is-new" data-index="0"><div class="comic-intro-image${sheetAttrs(image)}"><img src="${image.src}" alt="${image.alt}" width="1280" height="720" loading="eager" decoding="sync" style="object-position:${image.position || 'center'}"><span class="comic-intro-number">●</span></div><div class="comic-intro-caption"><span class="comic-intro-panel-kicker">${kicker}</span><h3>${title}</h3><p>${text}</p>${voice ? `<blockquote class="comic-voice">${voice}</blockquote>` : ''}${extra}<button class="accent comic-intro-action" data-story-action="advance">${actionLabel}</button></div></article></div>`;
+  if(frame==='roof'||frame==='button')comicIntro.querySelector('.comic-intro-image').classList.add('beacon-off');
   onReady?.();
   // Keep the student's place when an evidence check updates the same scene.
   if (newScene && matchMedia('(max-width: 760px)').matches) {
@@ -782,6 +784,13 @@ function showReport(id) {
   $('report-title').textContent = `Дело ${id} · ${item.title}`;
   const entries = state.reports[id] || (id === state.activeCase ? state.journal : []);
   const container = $('report-entries'); container.replaceChildren();
+  if(id==='001'){
+    const host=document.createElement('div');
+    container.append(host);
+    const saved=state.activeCase==='001'?state:state.caseSaves['001'];
+    const dispose=mountRooftop(host,{beacon:saved?.caseOne?.beacon});
+    dialog.addEventListener('close',dispose,{once:true});
+  }
   for (const item of entries) {
     const entry = document.createElement('div'); entry.className = 'case-entry active';
     const title = document.createElement('b'); title.textContent = item.title;
@@ -888,8 +897,35 @@ function inspectServer() {
 }
 
 function renderRoof() {
-  if (state.final) {
-    renderStoryBeat({ room: 'roof', location: 'КРЫША · 09:31', status: 'ДЕЛО ЗАКРЫТО', frame: 'final', kicker: 'ЭПИЗОД 03 / ФИНАЛ', title: 'Сигнал снова виден всему городу.', text: 'Маяк передаёт чистую последовательность. Ты научилась читать цепь, задавать значения и заставлять программу выбирать действие.', actionLabel: 'Открыть новое дело →', action: completeCurrentCase, voice: '«Комиссия увидит работающий маяк. Дело закрыто».', extra: renderSkillSummary() });
+  if (state.completed.has(2) || state.final) {
+    return presentStory([sceneArt.final.src],()=>{
+      scene.dataset.room='roof';
+      scene.classList.remove('intro-active','scene-art-pending');
+      scene.classList.add('story-active');
+      setText('scene-location','КРЫША · 09:31');
+      setText('scene-status',state.final?'ДЕЛО ЗАКРЫТО':'ПЕРЕДАЙ СИГНАЛ');
+      comicIntro.hidden=false;
+      comicIntro.className='comic-intro rooftop-scene';
+      storyAction=()=>{if(state.final)completeCurrentCase();};
+      leaveRooftop=mountRooftop(comicIntro,{
+        beacon:state.caseOne.beacon,flashes:state.caseOne.flashes,closed:state.final,
+        summary:renderSkillSummary(),
+        onFlash(times){
+          if(!state.final){state.caseOne.flashes=times;saveGame();}
+        },
+        onAnswer(){
+          if(state.final)return;
+          state.final=true;
+          addClue('дело закрыто','ключ доступа',50);
+          appendJournal('09:32 / Ответ с башни','Саша повторяет две вспышки маяка. Кнопка задаёт длительность каждой вспышки. Связь восстановлена.');
+          markCaseClosed();
+          updateMap();renderStats();
+          setText('scene-status','ДЕЛО ЗАКРЫТО');
+        }
+      });
+      comicIntro.querySelector('.rooftop-action').focus({preventScroll:true});
+      comicIntro.scrollIntoView({block:'nearest',behavior:'instant'});
+    });
   } else if (state.inspectedButton) {
     practiceScene({room:'roof',location:'КРЫША · 09:25',status:'НУЖНА РЕАКЦИЯ',frame:'button',kicker:'ДЕЛО 001 / КРЫША',title:'Щелчок есть, света нет',text:'Кнопка запуска подключена к входу D2 на пробной плате. Мая выводит на экран фрагмент программы.',voice:'Нажми и отпусти кнопку. Я подсвечу строку, которую выполняет контроллер. Почему свет не загорается ни в одном положении?',actionLabel:'Открыть финальный верстак →',action:()=>openWorkbench(2),mount:mountButton});
   } else {
@@ -986,6 +1022,7 @@ function renderCaseTwo() {
 }
 
 function renderRoom() {
+  leaveRooftop?.();leaveRooftop=null;
   renderCaseChrome();
   updateMap();
   if (state.activeCase === '002') { renderCaseTwo(); return; }
@@ -1088,6 +1125,10 @@ function showResetDialog(id=state.activeCase){
 }
 
 function showMissionTransition(mission, name) {
+  if(mission===2){
+    window.nexoraWorkshop?.close?.();
+    return finishMission(mission);
+  }
   finishMission(mission);
   const story=extraCases[state.activeCase];
   const result = story&&story.mission===mission ? {frame:story.frames[4],kicker:`ДЕЛО ${state.activeCase} / ПРОВЕРКА ПРОЙДЕНА`,title:story.ending.title,text:story.ending.text,voice:story.ending.voice} : missionResults[mission];
@@ -1176,9 +1217,7 @@ function finishMission(mission) {
     if (!wasComplete) appendJournal('09:18 / Серверная', 'Ритм пакетов выровнен переменной pauseMs.');
     state.room = 'server';
   } else if (mission === 2) {
-    state.final = true;
-    addClue('дело закрыто', 'ключ доступа', 50);
-    if (!wasComplete) appendJournal('09:31 / Крыша', 'Маяк реагирует на кнопку. Система принята комиссией.');
+    if (!wasComplete) appendJournal('09:31 / Крыша', 'Проверены пять состояний кнопки. Программа включает маяк при нажатии и гасит при отпускании.');
     state.room = 'roof';
   } else if (mission >= 3) {
     if (state.activeCase === '002' && mission === 3) {
@@ -1202,7 +1241,7 @@ function finishMission(mission) {
   if (!wasComplete && newSkills.length) {
     appendJournal('Навык добавлен в дело', newSkills.map((id) => skillCatalog.find((skill) => skill.id === id)?.label).filter(Boolean).join(' · '));
   }
-  if (state.final) markCaseClosed();
+  if (mission === 2) saveGame();
   renderStats();
   renderRoom();
 }
@@ -1254,6 +1293,7 @@ window.addEventListener('nexora:mission-complete', (event) => {
   if (!state.started || state.view !== 'workbench') return;
   const allowed = state.activeCase === '001' ? mission >= 0 && mission < 3 : state.activeCase==='002' ? mission === 3 && state.case2Stage === 4 : mission===extraCases[state.activeCase]?.mission && state.caseStage===3;
   if (Number.isInteger(mission) && mission === state.workbenchIndex && allowed) {
+    if(mission===2)state.caseOne.beacon=normalizeBeacon(event.detail.signal);
     state.repairResult = mission === 3 ? signalSnapshot(event.detail.signal) : null;
     showMissionTransition(mission, event.detail.name);
   }

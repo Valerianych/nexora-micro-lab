@@ -18,7 +18,7 @@ import {matchesAlarmPattern,alarmTimingHint} from './alarm-timing.js';
 import {componentNames,pinLabel,displayPin,pinDescription,connectionMarkup,ledConnections} from './circuit-labels.js';
 import {readProgress, writeProgress, restoreWorkshop, clearWorkshop} from './progress.js';
 import {analyzeSiren} from './case-two.js';
-import {restoreEditableFirstSketch} from './case-one.js';
+import {beaconResponse,restoreEditableFirstSketch} from './case-one.js';
 import {arduinoWords,serialWords,analyzeSketch,compilerDiagnostics,sketchSymbols} from './arduino-language.js';
 import {Compartment,EditorState,StateEffect,StateField} from '@codemirror/state';
 import {EditorView,Decoration,drawSelection,highlightActiveLine,keymap,lineNumbers,highlightSpecialChars,placeholder} from '@codemirror/view';
@@ -760,11 +760,16 @@ async function checkMission(){
  for(const held of [false,true,false,true,false]){
    if(id!==runId)return;test.setButton(held);
    for(let i=0;i<4;i++){test.advance(500000);await new Promise(r=>setTimeout(r,0));if(id!==runId)return;}
-   results.push(test.led===held&&!fault);
+   const inputs=test.outputs.map(({level},i)=>{
+     if(level!==null)return null;
+     const [port,bit]=test.portPin(i);
+     return Boolean(test.cpu.data[port.portConfig.PIN] & (1<<bit));
+   });
+   results.push({held,inputs,source:test.circuit.led?.source,ok:test.led===held&&!fault});
  }
  stop();
  const code=currentCode().replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
- if(results.every(Boolean)&&/\bif\s*\(/.test(code)&&/\belse\b/.test(code)){complete();log('Проверено: отпущена → нажата → отпущена → нажата → отпущена.\nВсе пять состояний верны.');}
+ if(results.every(sample=>sample.ok)&&/\bif\s*\(/.test(code)&&/\belse\b/.test(code)){complete(beaconResponse(results,code));log('Проверено: отпущена → нажата → отпущена → нажата → отпущена.\nВсе пять состояний верны.');}
  else feedback(fault||'Проверь провод от Arduino D2 к кнопке 1L, от кнопки 2L к Arduino GND и ветки if/else. Свет должен гореть только при нажатии.','error');
 }
 function complete(signal=null){completed.add(mission);saveWorkshop();renderLesson();feedback(`Миссия «${missions[mission].name}» выполнена! ${mission===0?'Ты собрал цепь и запустил первую программу.':mission===1?'Ты изменил поведение устройства с помощью переменной.':mission===2?'Твоя программа реагирует на вход и выбирает действие.':'Ты создал нужный сигнал с помощью '+missions[mission].short.toLowerCase()+'.'}`,'success');window.dispatchEvent(new CustomEvent('nexora:mission-complete',{detail:{mission,name:missions[mission].name,signal}}));}

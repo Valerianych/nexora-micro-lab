@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Маяк на крыше · Нексора</title>
+  <link rel="stylesheet" href="rooftop.css?v=20261213-1">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;display:grid;place-items:center;min-height:100svh;padding:14px;background:radial-gradient(ellipse at 30% 10%,#213854,transparent 70%),#060e19;color:#edf6ff;font:15px system-ui,sans-serif}
+    main{width:min(100%,960px);min-width:0}
+    header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+    header b{font-size:14px}a{color:#cafa72;padding:12px 0;text-decoration:none}
+    button{color:inherit;font:inherit;cursor:pointer}
+    .rooftop{box-shadow:0 12px 60px #01081166}
+  </style>
+</head>
+<body>
+  <main>
+    <header><b>Нексора · Демо дела 001</b><a href="./">К игре →</a></header>
+    <div id="demo"></div>
+  </main>
+  <script type="module">
+    import {mountRooftop} from './rooftop.js?v=20261213-1';
+    mountRooftop(document.getElementById('demo'),{beacon:{input:2,output:12,pressHigh:false,branch:'if'}});
+  </script>
+</body>
+</html>

@@ -70,6 +70,12 @@ async function verify(width){
     await frame.evaluate(img=>img.decode());
     assert.equal(await frame.evaluate(img=>img.naturalWidth),mobile?640:1280);
     await shot('roof');await checkBar('story');
+    // Closed cases from before the live rooftop keep their exit and can still signal.
+    assert.ok(await el('.rooftop-result').isVisible());
+    await tap('.rooftop-action');await tap('.rooftop-action');
+    await el('.rooftop.is-waiting').waitFor();
+    await el('.rooftop.is-done').waitFor();
+    assert.equal(await el('#score').textContent(),'000');
     for(const [index,label] of [[0,'arduino'],[9,'esp']]){
       await page.evaluate(id=>window.nexoraWorkshop.open(id),index);
       await el(index?'#esp-run':'#run').waitFor();

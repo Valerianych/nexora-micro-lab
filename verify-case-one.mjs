@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalizeCaseOne,diagnosisComplete,normalizeSignalExercise,buildSignalSketch,signalPreview,previewSignalSketch,isSignalSketchSource,restoreEditableFirstSketch} from './case-one.js';
+import {beaconResponse,normalizeCaseOne,diagnosisComplete,normalizeSignalExercise,buildSignalSketch,signalPreview,previewSignalSketch,isSignalSketchSource,restoreEditableFirstSketch} from './case-one.js';
 import {restoreGame,restoreWorkshop,caseSnapshot,clearWorkshop} from './progress.js';
 
 assert.equal(diagnosisComplete(normalizeCaseOne({checks:['power','program'],verdict:'circuit'})),false);
@@ -18,6 +18,19 @@ const saved=restoreGame({started:true,activeCase:'001',completed:[0],caseOne:dia
 assert.equal(saved.workbenchMode,'transfer');assert.equal(saved.caseOne.transferDone,false);
 assert.deepEqual(caseSnapshot(saved).caseOne,diagnosed);
 assert.equal(restoreGame({activeCase:'001',completed:[0]}).caseOne.transferDone,true);
+const samples=[false,true,false,true,false].map(held=>({held,source:'uno:8',inputs:[false,null,false,!held,false]}));
+const condition='bool pressed = digitalRead(buttonPin) == LOW; if (pressed) {';
+const beacon=beaconResponse(samples,condition);
+assert.deepEqual(beacon,{input:3,output:8,pressHigh:false,branch:'if'});
+assert.equal(beaconResponse(samples,condition.replace('if (pressed)','if (!pressed)')).branch,'else');
+assert.equal(beaconResponse(samples,'if (otherCondition)').branch,null);
+assert.equal(beaconResponse(samples.map(sample=>({...sample,inputs:[false,null]})),condition).input,null);
+const afterTap=restoreGame({activeCase:'001',room:'roof',completed:[0,1,2],caseOne:{...diagnosed,beacon,flashes:[103]}});
+assert.deepEqual(caseSnapshot(afterTap).caseOne.beacon,beacon);
+assert.deepEqual(caseSnapshot(afterTap).caseOne.flashes,[103]);
+assert.deepEqual(normalizeCaseOne({flashes:[-1,'400']}).flashes,[]);
+assert.deepEqual(normalizeCaseOne({flashes:[55,950,900]}).flashes,[55,950]);
+console.log('PASS rooftop input, LED pin, branch detection and signal persistence.');
 const drafts={0:{code:'first',wires:[],signalExercise:exercise,signalExerciseRequired:true},'0-transfer':{code:'transfer student draft',wires:[{a:'uno:12',b:'led:A'}]},3:{code:'other',wires:[]}};
 const restored=restoreWorkshop({drafts,activeIndex:0,mode:'transfer',completed:[0]},new Set(['uno:12','led:A']),9);
 assert.equal(restored.mode,'transfer');assert.equal(restored.drafts['0-transfer'].code,'transfer student draft');

@@ -5,9 +5,10 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node serve.mjs",
-    "check": "node verify-progress.mjs && node verify-media.mjs && node verify-study-tools.mjs && node verify-signal-diagnostics.mjs && node verify-maya.mjs && node verify-electricity.mjs",
+    "check": "node verify-progress.mjs && node verify-case-one.mjs && node verify-media.mjs && node verify-study-tools.mjs && node verify-signal-diagnostics.mjs && node verify-maya.mjs && node verify-electricity.mjs",
     "check:maya-browser": "node verify-maya-browser.mjs",
     "check:menu-browser": "node verify-menu-browser.mjs",
+    "check:rooftop-browser": "node verify-rooftop-browser.mjs",
     "check:browser": "node verify-browser.mjs",
     "check:workspace": "node verify-workspace.mjs",
     "check:career": "node verify-career.mjs",

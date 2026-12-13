@@ -1,5 +1,5 @@
 import {normalizeBlocks} from './program-blocks.js';
-import {normalizeCaseOne,normalizeSignalExercise} from './case-one.js';
+import {normalizeCaseOne,normalizeSignalExercise} from './case-one.js?v=20261213-roof';
 import {CASE_MISSIONS, caseIds, modelComplete} from './case-stories.js';
 // Shared by the story and workbench. Each writer preserves the other section.
 export const PROGRESS_KEY = 'nexora-progress-v1';

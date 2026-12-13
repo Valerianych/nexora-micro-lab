@@ -5,9 +5,31 @@ export const diagnosticChecks = {
 };
 export function normalizeCaseOne(value,{legacyComplete=false}={}) {
   const checks=Array.isArray(value?.checks)?[...new Set(value.checks.filter(id=>Object.hasOwn(diagnosticChecks,id)))]:[];
-  return {version:1,checks,selected:checks.includes(value?.selected)?value.selected:'',verdict:value?.verdict==='circuit'&&checks.length===3?'circuit':'',transferDone:value?.transferDone===true||(!value&&legacyComplete)};
+  const flashes=Array.isArray(value?.flashes)?value.flashes.slice(0,2).filter(ms=>Number.isSafeInteger(ms)&&ms>0):[];
+  return {version:1,checks,selected:checks.includes(value?.selected)?value.selected:'',verdict:value?.verdict==='circuit'&&checks.length===3?'circuit':'',transferDone:value?.transferDone===true||(!value&&legacyComplete),beacon:normalizeBeacon(value?.beacon),flashes};
 }
 export const diagnosisComplete=state=>state.verdict==='circuit'&&state.checks.length===3;
+
+// Keep the checked input/output mapping, not a second copy of the sketch or HEX.
+export function normalizeBeacon(value) {
+  const pin=n=>Number.isInteger(n)&&n>=0&&n<=13?n:null;
+  if(!value)return null;
+  return {input:pin(value.input),output:pin(value.output),pressHigh:value.pressHigh===true,
+    branch:['if','else'].includes(value.branch)?value.branch:null};
+}
+
+export function beaconResponse(samples,code) {
+  // The checker has already verified that the external LED follows the button.
+  // Only name a pin if its measured level changed on every press and release.
+  const input=samples[0].inputs.findIndex((level,i)=>level!==null&&
+    samples.every(s=>s.inputs[i]===(s.held?!level:level)));
+  const output=samples.find(s=>s.held).source;
+  const source=code.replace(/\s+/g,'');
+  const branch=source.includes('pressed=digitalRead(buttonPin)==LOW;')&&input>=0&&samples[0].inputs[input]
+    ? source.includes('if(pressed)')?'if':source.includes('if(!pressed)')?'else':null
+    : null;
+  return normalizeBeacon({input,output:Number(output?.split(':')[1]),pressHigh:input>=0&&!samples[0].inputs[input],branch});
+}
 
 export const signalCommands={
   high:{code:'digitalWrite(ledPin, HIGH);',label:'Включить выход'},

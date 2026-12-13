@@ -314,7 +314,22 @@ try{
   assert.match(await page.evaluate(()=>window.nexoraWorkshop.getState().code),/ledPin = 12/);
   for(const [a,b] of [['uno:2','button:1.l'],['button:2.l','uno:GND.2']]){await page.locator(`#board [data-pin="${a}"]`).click();await page.locator(`#board [data-pin="${b}"]`).click();}
   const buttonCode=await page.evaluate(()=>window.nexoraWorkshop.getState().code);await editor.focus();await page.keyboard.press('ControlOrMeta+a');await page.keyboard.insertText(buttonCode.replace('digitalWrite(ledPin, LOW); // замени LOW','digitalWrite(ledPin, HIGH);'));
-  await page.locator('#run').click();await page.waitForFunction(()=>window.nexoraWorkshop.getState().running,{},{timeout:120000});await page.locator('#check').click();await page.locator('.mission-transition-action').click();
+  await page.locator('#run').click();await page.waitForFunction(()=>window.nexoraWorkshop.getState().running,{},{timeout:120000});await page.locator('#check').click();
+  const rooftop=page.locator('.rooftop-scene .rooftop');
+  await rooftop.waitFor();
+  assert.equal(await page.locator('.mission-transition').count(),0);
+  assert.deepEqual((await progress()).game.caseOne.beacon,{input:2,output:12,pressHigh:false,branch:'if'});
+  assert.equal((await progress()).game.completedCases.includes('001'),false);
+  await rooftop.locator('.rooftop-switch').click();
+  assert.equal((await progress()).game.caseOne.flashes.length,1);
+  await rooftop.locator('.rooftop-action').focus();
+  await page.keyboard.down('Space');
+  assert.equal(await rooftop.locator('.rooftop-output').textContent(),'LED D12 HIGH');
+  await page.waitForTimeout(600);
+  await page.keyboard.up('Space');
+  assert.equal(await rooftop.locator('.rooftop-output').textContent(),'LED D12 LOW');
+  await rooftop.locator('.answered + .answered').waitFor();
+  await rooftop.locator('.rooftop-result').waitFor();
   await page.locator('[data-story-action]').filter({hasText:'Открыть новое дело'}).click();await page.locator('.case-reveal-primary').click();
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('nexora-progress-v1')).game.activeCase==='002');
   assert.ok((await progress()).game.completedCases.includes('001'));
