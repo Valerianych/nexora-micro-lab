@@ -6,7 +6,7 @@
     "build": "node build.mjs",
     "start": "node serve.mjs",
     "check": "node verify-progress.mjs && node verify-case-one.mjs && node verify-media.mjs && node verify-study-tools.mjs && node verify-signal-diagnostics.mjs && node verify-maya.mjs && node verify-electricity.mjs",
-    "check:maya-browser": "node verify-maya-browser.mjs",
+    "check:maya-browser": "node verify-maya-browser.mjs && node verify-maya-repair.mjs",
     "check:menu-browser": "node verify-menu-browser.mjs",
     "check:rooftop-browser": "node verify-rooftop-browser.mjs",
     "check:finales-browser": "node verify-finales-browser.mjs",

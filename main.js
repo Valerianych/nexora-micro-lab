@@ -80,7 +80,7 @@ const markedCode=StateField.define({
     if(tr.docChanged)return Decoration.none;
     for(const effect of tr.effects)if(effect.is(hintMark)){
       const range=effect.value;
-      return range?Decoration.set([Decoration.mark({class:'cm-signal-reference'}).range(range.from,range.to)]):Decoration.none;
+      return range?Decoration.set([Decoration.mark({class:range.maya?'cm-signal-reference cm-maya-reference':'cm-signal-reference',maya:range.maya}).range(range.from,range.to)]):Decoration.none;
     }
     return value;
   },
@@ -178,7 +178,10 @@ function initCodeEditor(){
         if(!update.docChanged)return;
         codeField.value=update.state.doc.toString();compileDiags=[];showCodeDiagnostics(analyzeSketch(codeField.value));
         if(running||busy)stop();
-        if(!restoringDraft)feedback('Код изменён. Запусти программу, чтобы проверить результат.');
+        if(!restoringDraft){
+          feedback('Код изменён. Запусти программу, чтобы проверить результат.');
+          maya?.react('code');
+        }
         queueDraftSave();
       }),
     ]}),parent:codeMount,
@@ -204,6 +207,18 @@ let diagnosis=null,lastTraceTime=0,traceVerdict='',expectedTrace=null;
 function clearSignalGuide(){
   if(diagnosis)pins.get(diagnosis.source)?.btn.classList.remove('signal-pin');
   if(codeView?.state.field(markedCode).size)codeView.dispatch({effects:hintMark.of(null)});
+}
+function markMayaCode(finding,scroll){
+  if(!codeView)return;
+  const {range,fragment}=finding||{};
+  if(!range){
+    if(codeView.state.field(markedCode).iter().value?.spec.maya)codeView.dispatch({effects:hintMark.of(null)});
+    return;
+  }
+  if(currentCode().slice(range.from,range.to)!==fragment)return;
+  const effects=[hintMark.of({...range,maya:true})];
+  if(scroll)effects.push(EditorView.scrollIntoView(range.from,{y:'center'}));
+  codeView.dispatch({effects});
 }
 signalHint.addEventListener('toggle',()=>{
   signalHint.querySelector('summary').textContent=signalHint.open?'Скрыть подсказку':'Показать подсказку';
@@ -661,11 +676,11 @@ async function checkMission(){
  const circuit=inspectCircuit(wires,false,breadboard);
  if(mission===FREE){feedback(circuit.reason,circuit.led?'success':'error');return;}
  if(!circuit.led||circuit.error){feedback(missions[mission]?.independent?'Проверка схемы не пройдена: проверь замкнутость цепи, полярность и наличие резистора.':wiringStatus(circuit),'error');return;}
- if(!running||!sim){feedback('Сначала запусти программу и дай устройству поработать.');return;}
+ if(!running||!sim){feedback('Сначала запусти программу и дай устройству поработать.');maya?.react('inspect');return;}
  if(mission<2){
    const result=readBlink(circuit.led.source,sim.cpu.cycles/16000000);
    if(result.kind!=='ready'){showSignal(result);return;}
-   if(mission===1&&(!/\bint\s+pauseMs\s*=/.test(currentCode())||(currentCode().match(/delay\s*\(\s*pauseMs\s*\)/g)||[]).length<2)){feedback('Ритм правильный. В этой миссии также создай переменную int pauseMs и используй её для обеих пауз.');return;}
+   if(mission===1&&(!/\bint\s+pauseMs\s*=/.test(currentCode())||(currentCode().match(/delay\s*\(\s*pauseMs\s*\)/g)||[]).length<2)){feedback('Ритм правильный. В этой миссии также создай переменную int pauseMs и используй её для обеих пауз.','error');return;}
    if(workbenchMode==='transfer'){saveWorkshop();feedback('Перенос пройден: реальные переключения внешнего LED на D12 по 500 мс.','success');window.dispatchEvent(new CustomEvent('nexora:transfer-complete'));return;}
    complete();return;
  }
@@ -772,20 +787,27 @@ async function checkMission(){
  stop();
  const code=currentCode().replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
  if(results.every(sample=>sample.ok)&&/\bif\s*\(/.test(code)&&/\belse\b/.test(code)){complete(beaconResponse(results,code));log('Проверено: отпущена → нажата → отпущена → нажата → отпущена.\nВсе пять состояний верны.');}
- else feedback(fault||'Проверь провод от Arduino D2 к кнопке 1L, от кнопки 2L к Arduino GND и ветки if/else. Свет должен гореть только при нажатии.','error');
+ else {
+   const failed=results.find(s=>!s.ok);
+   const input=beaconResponse(results,code).input;
+   const sample=failed?.held?'При нажатии светодиод остался выключен.':'При отпущенной кнопке светодиод горит.';
+   const observed=input==null?'Плата не видит смену уровня на входе.':'Вход D'+input+' меняется при каждом нажатии и отпускании.';
+   feedback(fault||(failed?sample+' '+observed:'Свет реагирует правильно. Для этой задачи нужны обе ветки if и else.'),'error');
+ }
 }
 function complete(signal=null){completed.add(mission);saveWorkshop();renderLesson();feedback(`Миссия «${missions[mission].name}» выполнена! ${mission===0?'Ты собрал цепь и запустил первую программу.':mission===1?'Ты изменил поведение устройства с помощью переменной.':mission===2?'Твоя программа реагирует на вход и выбирает действие.':'Ты создал нужный сигнал с помощью '+missions[mission].short.toLowerCase()+'.'}`,'success');window.dispatchEvent(new CustomEvent('nexora:mission-complete',{detail:{mission,name:missions[mission].name,signal}}));}
 $('check').onclick=checkMission;
  $('download').onclick=()=>{const blob=new Blob([currentCode()],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=make('a',{href:url,download:'nexora-sketch.ino'});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $('about').onclick=()=>$('modal').showModal();$('close-modal').onclick=()=>$('modal').close();
 const restoredWorkshop=restoreWorkshop(readProgress().workshop,pins,FREE);drafts=restoredWorkshop.drafts;completed=restoredWorkshop.completed;
-maya=mountMaya({board,stage,pins,read:()=>{
+maya=mountMaya({board,stage,pins,markCode:markMayaCode,read:()=>{
   const esp=isEspOpen();
   const result=$(esp?'esp-messages':'feedback');
   const error=result?.classList.contains('error')?result.textContent:'';
   if(esp)return {esp,error,independent:$('esp-workbench').classList.contains('is-independent')};
   return {mission,esp,error,ledActive:running&&!!sim?.transitions.length,unavailable:compilerUnavailable(error),independent:missions[mission]?.independent,mode:workbenchMode,
-    wires,breadboard,code:currentCode(),running,selected,meter:meter.active,guide:diagnosis,compileError:compileDiags[0]?.message};
+    wires,breadboard,code:currentCode(),running,selected,meter:meter.active,guide:diagnosis,
+    transitions:sim?.transitions,compiler:compileDiags.find(d=>d.severity==='error'),compileError:compileDiags[0]?.message};
 }});
 initCodeEditor();loadMission(restoredWorkshop.activeIndex,{mode:restoredWorkshop.mode});savingReady=true;renderWires();Promise.all([...parts.values()].map(p=>p.element.updateComplete)).then(refreshCanvas);
 

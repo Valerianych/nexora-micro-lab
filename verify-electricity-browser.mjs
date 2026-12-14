@@ -313,6 +313,14 @@ try{
   assert.equal(await page.locator('#trial-notes-list li').count(),6);
   assert.match(await page.evaluate(()=>window.nexoraWorkshop.getState().code),/ledPin = 12/);
   for(const [a,b] of [['uno:2','button:1.l'],['button:2.l','uno:GND.2']]){await page.locator(`#board [data-pin="${a}"]`).click();await page.locator(`#board [data-pin="${b}"]`).click();}
+  await page.locator('#run').click();await page.waitForFunction(()=>window.nexoraWorkshop.getState().running,{},{timeout:120000});
+  await page.locator('#check').click();
+  await page.locator('#maya-code-note').waitFor();
+  assert.match(await page.locator('#feedback').innerText(),/При нажатии.*выключен.*Вход D2 меняется/);
+  assert.equal(await page.locator('.cm-maya-reference').innerText(),'LOW');
+  await page.locator('#maya-code-note').click();
+  assert.match(await page.locator('.maya-analysis').innerText(),/Вход D2 меняется/);
+  await page.locator('#maya-close').click();
   const buttonCode=await page.evaluate(()=>window.nexoraWorkshop.getState().code);await editor.focus();await page.keyboard.press('ControlOrMeta+a');await page.keyboard.insertText(buttonCode.replace('digitalWrite(ledPin, LOW); // замени LOW','digitalWrite(ledPin, HIGH);'));
   await page.locator('#run').click();await page.waitForFunction(()=>window.nexoraWorkshop.getState().running,{},{timeout:120000});await page.locator('#check').click();
   const rooftop=page.locator('.rooftop-scene .rooftop');

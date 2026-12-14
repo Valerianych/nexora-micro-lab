@@ -1,6 +1,7 @@
 import {wireTracer} from './led-current.js';
 import {inspectCircuit} from './engine.js';
 import {displayPin,pinLabel} from './circuit-labels.js';
+import {maskText} from './arduino-language.js';
 
 const gnd='uno:GND.2',power='uno:5V',anode='led:A',cathode='led:C';
 const outputs=['uno:13','uno:12','uno:2'];
@@ -62,7 +63,8 @@ export function wiringDiagnosis(state,circuit,output,checking){
     'Между выводами резистора есть прямой путь. Раздели их, чтобы ток проходил через сопротивление. На макетной плате отверстия A–E одного столбца соединены внутри, F–J тоже образуют отдельную группу.');
 
   const measured=guide?.kind==='error'&&guide.other!=null?'uno:'+guide.other:null;
-  const expected=mode==='transfer'?'uno:12':measured||output;
+  const transfer=mode==='transfer'&&led?.source!=='uno:12';
+  const expected=transfer?'uno:12':measured||output;
   const checkEnds=!led&&(checking||(!breadboard&&mission<2&&wires.length===3));
   const misplaced=checkEnds&&misplacedEnd(wires,breadboard,expected);
   const sources=[...outputs,power];
@@ -110,12 +112,16 @@ export function wiringDiagnosis(state,circuit,output,checking){
     'На 5V всегда есть напряжение, пока плата включена. Команда digitalWrite переключает цифровой выход. Сравни отмеченный конец провода с ledPin в коде.');
   if(feed&&expected&&feed!==expected&&(!state.running||!state.ledActive||mode==='transfer')){
     const name=pinLabel(feed),wanted=pinLabel(expected);
-    if(mode==='transfer')return issue('transfer',expected,[feed],first(feed,destination),
+    if(transfer)return issue('transfer',expected,[feed],first(feed,destination),
       'Провод на '+name+'. Для второго маяка нужен D12.',
       'Даже если первый маяк мигает, испытание проверяет D12. Перенеси конец сигнального провода и сверь номер выхода с кодом.');
     return issue('output','code',[feed],first(feed,destination),
       'Провод на '+name+', а '+(measured?'импульсы на ':'в коде ')+wanted+'. Сигнал не попадает на LED.',
-      'Программа управляет '+wanted+', а эта ветвь подключена к '+name+'. Без высокого уровня на ней ток через светодиод не пойдёт. Сверь номер в ledPin с контактом на плате.');
+      'Сигнал на '+wanted+' не меняет напряжение на '+name+'. '+(!outputs.includes(expected)?
+        'На этом верстаке доступны D13, D12 и D2. Сравни номер вывода в программе с проводом на плате.':
+        mode==='observe'?'В наблюдении скетч доступен только для чтения. Проверь конец провода на Arduino.':
+        mode==='transfer'?'На плате провод уже стоит на D12. Теперь проверь номер выхода в программе.':
+        'Сравни номер выхода в программе с отмеченным концом провода на плате.'));
   }
 
   if(checkEnds){
@@ -146,16 +152,47 @@ export function wiringDiagnosis(state,circuit,output,checking){
         'От катода C ток возвращается к источнику через GND. Здесь нет непрерывного обратного пути. Проверь отмеченные контакты и сохрани резистор в цепи.');
     }
   }
-  if(led&&(mission===2||mission===7)&&same('uno:2',gnd)&&output!=='uno:2'){
-    return short('uno:2',gnd,'D2 уже соединён с GND. Нажатие ничего не меняет.',
+  if(led&&(mission===2||mission===7)){
+    const input='uno:'+(maskText(state.code).match(/\bbuttonPin\s*=\s*(2|12|13)\s*;/)?.[1]||'2');
+    const name=pinLabel(input);
+    if(same(input,gnd))return short(input,gnd,name+' уже соединён с GND. Нажатие ничего не меняет.',
       'Сигнал на входе постоянно LOW. Контакты 1L и 1R соединены внутри кнопки, как и 2L и 2R. Используй разные группы, чтобы цепь замыкалась при нажатии.');
+    if(same(input,power))return short(input,power,name+' напрямую соединён с 5V.',
+      'Вход удерживается на HIGH. Если кнопка замкнёт его на землю, 5V соединится с GND напрямую. Убери соединение с питанием.');
+    const pressed=inspectCircuit(wires,true,breadboard).n;
+    for(const pin of [power,output].filter(Boolean)){
+      if(pressed.same(pin,gnd)){
+        const ids=wireTracer(wires,true,breadboard)(pin,gnd,false).map(e=>e.index);
+        return issue('short',pin,[pin,gnd],ids,'При нажатии '+pinLabel(pin)+' замыкается на GND.',
+          'Кнопка соединяет верхнюю и нижнюю группы контактов. Сейчас она замыкает на землю '+pinLabel(pin)+'. Проверь, на какой вывод должен приходить сигнал от кнопки.');
+      }
+    }
+    if(checking&&!pressed.same(input,gnd)){
+      const groups=['button:1.l','button:2.l'];
+      const side=groups.findIndex(p=>same(p,input));
+      const ground=groups.findIndex(p=>same(p,gnd));
+      const other=outputs.find(p=>p!==input&&pressed.same(p,gnd));
+      if(other)return issue('button',other,[other],first(other,groups.find(p=>same(p,other))),
+        'Кнопка замыкает на землю '+pinLabel(other)+', а скетч читает '+name+'.',
+        'При нажатии меняется уровень на другом входе. Сравни отмеченный провод со значением buttonPin.');
+      if(side<0)return gap(input,groups[ground===0?1:0],name+' не связан с кнопкой.',
+        'При нажатии вход должен перейти с HIGH на LOW. Сейчас до него нет пути от кнопки. На каждой стороне пары L и R соединены внутри, поэтому можно выбрать любой контакт отмеченной пары.');
+      return gap(groups[1-side],gnd,'При нажатии '+name+' не соединяется с GND.',
+        'Подтяжка удерживает вход на HIGH. У второй группы контактов кнопки нет пути к земле, поэтому нажатие не меняет уровень.');
+    }
   }
   if(led&&(mission===6||mission===7)){
-    for(const [pin,wanted] of [['sensor:VCC',power],['sensor:GND',gnd],['sensor:OUT','uno:A0']]){
+    const sensor=[['sensor:VCC',power],['sensor:GND',gnd],['sensor:OUT','uno:A0']];
+    for(const [pin,wanted] of sensor){
       const wrong=[power,gnd,'uno:A0',...outputs].find(p=>p!==wanted&&same(pin,p));
       if(wrong)return issue('sensor',pin,[pin,wrong],path(pin,wrong),
         pinLabel(pin)+' подключён к '+pinLabel(wrong)+' вместо '+pinLabel(wanted)+'.',
         'Датчику нужны питание на VCC и общий GND. С OUT напряжение поступает на A0. Без верного подключения скетч не получит показания температуры.');
+    }
+    for(const [pin,wanted] of sensor){
+      if(checking&&!same(pin,wanted))return gap(pin,wanted,'У датчика нет связи между '+pinLabel(pin)+' и '+pinLabel(wanted)+'.',
+        pin==='sensor:OUT'?'Датчик выдаёт напряжение на OUT, но оно не попадает на аналоговый вход A0. Изменение температуры не попадёт в программу.':
+          pin==='sensor:VCC'?'На VCC не приходит питание. Без него датчик не выдаёт показания.':'У датчика и Arduino нет общей земли. Для измерения напряжения нужен общий GND.');
     }
   }
   return null;

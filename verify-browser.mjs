@@ -103,6 +103,9 @@ try{
     if(id==='005'){await connect('Датчик VCC','Arduino 5V');await connect('Датчик GND','Arduino GND');await connect('Датчик OUT','Arduino A0');}
     if(id==='006'){await connect('Arduino D2','Кнопка 1L');await connect('Кнопка 2L','Arduino GND');}
     await run(index<6?5.5:0);await checkFailure();
+    await page.locator('#maya-code-note').waitFor();
+    assert.equal((await page.locator('.cm-maya-reference').allTextContents()).join(''),
+      ({4:'250',5:'blink(200)',6:'45',7:'&&'})[index],'Maya identifies the source of the failed repair in '+id);
     const fixed=index===4?missions[index].code.replace('{100, 250, 250}','{100, 250, 500}'):
       index===5?missions[index].code.replace('blink(200); // нужна вспышка 600 мс','blink(600);'):
       index===6?missions[index].code.replace('limitC = 45','limitC = 35'):

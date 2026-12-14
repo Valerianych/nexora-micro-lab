@@ -109,7 +109,7 @@ export function createStudyTools({catalog,getGame,flushGame}) {
     const button=event.target.closest('button');if(!button||button.disabled||!getGame().started)return;
     if(['run','esp-run'].includes(button.id)){record().runs++;persist();}
     if(['check','esp-check'].includes(button.id)){record().checks++;persist();}
-    if(button.matches('#maya-help .maya-hint,#maya-why')){record().hints++;persist();}
+    if(button.matches('#maya-help .maya-hint,#maya-why,#maya-code-note')){record().hints++;persist();}
   },true);
   document.addEventListener('toggle',event=>{
     const target=event.target;

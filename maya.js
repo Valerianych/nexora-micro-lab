@@ -5,6 +5,8 @@ import {displayPin} from './circuit-labels.js';
 const $=id=>document.getElementById(id);
 const quietKey='nexora-maya-quiet';
 const controls={run:'run',check:'check',undo:'undo',code:'code-editor',meter:'meter-toggle',trace:'signal-monitor'};
+const needsHelp=tip=>!!(tip?.fault||tip?.finding&&!tip.finding.ok);
+const locateLabel=tip=>tip.finding?.line?'Показать строку '+tip.finding.line:'Показать на верстаке';
 
 // Use the real positions after dragging or resizing. A wire's bounding rectangle
 // would rule out most of the board, so sample points along its curved path.
@@ -55,7 +57,7 @@ function freeSpot(stage,board,target,actor,speech,stroll){
   return best||solo;
 }
 
-export function mountMaya({board,stage,pins,read}){
+export function mountMaya({board,stage,pins,read,markCode}){
   const layer=document.createElement('div');
   layer.id='maya-layer';
   layer.hidden=true;
@@ -87,7 +89,11 @@ export function mountMaya({board,stage,pins,read}){
   const content=$('maya-content');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let active=false,quiet=false,level,esp,dragging=false,tip,highlight,position,compact,fault;
-  let layoutFrame,reactFrame,idleTimer,poseTimer,walkTimer,highlightTimer,readTimer;
+  const codeNote=document.createElement('button');
+  codeNote.type='button';codeNote.id='maya-code-note';codeNote.hidden=true;
+  codeNote.setAttribute('aria-haspopup','dialog');
+  $('code-editor').after(codeNote);
+  let layoutFrame,reactFrame,idleTimer,poseTimer,walkTimer,highlightTimer;
   try{quiet=localStorage.getItem(quietKey)==='1';}catch{}
 
   function destination(key){
@@ -98,10 +104,11 @@ export function mountMaya({board,stage,pins,read}){
     clearTimeout(highlightTimer);
     highlight?.classList.remove('maya-target');
     highlight=null;
-    if(!fault)return;
-    fault=null;
+    if(!codeNote.hidden){markCode(null);codeNote.hidden=true;}
     call.classList.remove('has-fault');
     call.title='Спросить Маю';
+    if(!fault)return;
+    fault=null;
     for(const node of stage.querySelectorAll('.maya-fault-pin'))node.classList.remove('maya-fault-pin','maya-gap');
     for(const node of document.querySelectorAll('.maya-fault-wire')){
       node.classList.remove('maya-fault-wire');
@@ -124,7 +131,7 @@ export function mountMaya({board,stage,pins,read}){
       group.classList.add('maya-fault-wire');
     }
   }
-  function mark(key,explicit,issue=null){
+  function mark(key,explicit,issue=null,finding=null){
     unmark();
     if(issue)key=issue.pins[0];
     const node=destination(key);
@@ -141,6 +148,12 @@ export function mountMaya({board,stage,pins,read}){
       }
       paintWires();
       for(const i of issue.indices)$('wire-list').children[i]?.classList.add('maya-fault-wire');
+    }else if(finding?.range){
+      call.classList.add('has-fault');
+      call.title='Мая · Разобрать строку '+finding.line;
+      codeNote.textContent='Мая · Строка '+finding.line+'. '+finding.message+' Почему?';
+      codeNote.hidden=false;
+      markCode(finding,explicit);
     }else{
       highlight=node;
       node.classList.add('maya-target');
@@ -161,7 +174,7 @@ export function mountMaya({board,stage,pins,read}){
         node.scrollIntoView({block:'center',inline:'center',behavior});
       }
     }
-    if(!issue)highlightTimer=setTimeout(unmark,explicit?8000:4600);
+    if(!issue&&!finding?.range)highlightTimer=setTimeout(unmark,explicit?8000:4600);
   }
   function pose(value){
     clearTimeout(poseTimer);
@@ -197,7 +210,7 @@ export function mountMaya({board,stage,pins,read}){
     const target=!stroll&&tip&&destination(tip.fault?.pins[0]||tip.target);
     const spot=freeSpot(stage,board,target||null,actor,speech,stroll);
     // Keep "Почему?" available even when a student has filled the desk.
-    if(tip?.fault&&spot?.bubbleLeft==null){dock(true);return;}
+    if(needsHelp(tip)&&spot?.bubbleLeft==null){dock(true);return;}
     if(!spot){layer.hidden=true;position=null;return;}
     const {left,y,dx,dy,bubbleLeft,bubbleTop}=spot;
     const distance=position?Math.hypot(position.left-left,position.y-y):0;
@@ -226,8 +239,8 @@ export function mountMaya({board,stage,pins,read}){
   function say(next){
     tip=next;
     line.textContent=next?.text||'';
-    speech.classList.toggle('has-fault',!!next?.fault);
-    $('maya-why').hidden=!next?.fault;
+    speech.classList.toggle('has-fault',needsHelp(next));
+    $('maya-why').hidden=!needsHelp(next);
     const onBoard=next&&stage.contains(destination(next.fault?.pins[0]||next.target));
     $('maya-locate').hidden=!next?.target||next.pose==='cheer';
     pose(next?.pose==='point'&&!onBoard?'watch':next?.pose||'watch');
@@ -257,14 +270,19 @@ export function mountMaya({board,stage,pins,read}){
         return;
       }
       const state=read();
-      const failed=event==='error'||(event==='run'&&state.error);
-      if(level==='request'&&!failed){say(null);return;}
+      const failed=event==='error'||event==='inspect'||(event==='run'&&state.error);
+      if(level==='request'&&!failed&&event!=='wire'){say(null);return;}
       const next=mentorHint(state,failed&&!state.meter?'error':'next');
       if(next.fault&&!state.meter&&event!=='success'&&event!=='passed'){
         say(next);
         const reveal=compact&&!dragging&&['wire','run','error'].includes(event);
         if(reveal)layout();
         mark(next.target,reveal,next.fault);
+        return;
+      }
+      if(failed&&needsHelp(next)&&!state.meter){
+        say(next);
+        mark(next.target,false,null,next.finding);
         return;
       }
       if(level==='request'){say(null);return;}
@@ -294,7 +312,7 @@ export function mountMaya({board,stage,pins,read}){
   }
   function close(){
     active=false;dragging=false;position=null;tip=null;
-    clearTimeout(idleTimer);clearTimeout(poseTimer);clearTimeout(readTimer);
+    clearTimeout(idleTimer);clearTimeout(poseTimer);
     cancelAnimationFrame(layoutFrame);cancelAnimationFrame(reactFrame);
     unmark();endWalk();
     layer.hidden=true;layer.classList.remove('busy');
@@ -326,23 +344,61 @@ export function mountMaya({board,stage,pins,read}){
   function show(next){
     dialog.close();
     if(!quiet&&!esp)say(next);
-    mark(next.target,true,next.fault);
+    mark(next.target,true,next.fault,next.finding);
     activity();
   }
+  function showFinding(finding){
+    const {line,fragment,actual,expected,checks,exit,measured,route,unusedButton}=finding;
+    const box=document.createElement('div');
+    box.className='maya-analysis';
+    const add=(parent,tag,text,style='')=>{
+      const el=document.createElement(tag);
+      el.textContent=text;el.className=style;parent.append(el);return el;
+    };
+    if(route)add(box,'div','✓  '+route,'maya-route');
+    if(unusedButton)add(box,'div','Кнопка на D2 в этом цикле не участвует.','maya-unused');
+    if(line){
+      const row=add(box,'div','','maya-source');
+      add(row,'span','Строка '+line);
+      add(row,'code',fragment);
+    }
+    if(actual){
+      const row=add(box,'div','','maya-comparison');
+      for(const [label,value] of [[measured?'Измерено на LED':'По коду',actual],['По заданию',expected]]){
+        const col=add(row,'div','');
+        add(col,'span',label);
+        add(col,'strong',value);
+      }
+    }else if(!finding.ok)add(box,'strong',finding.message,'maya-problem');
+    if(checks){
+      const row=add(box,'div','','maya-counter');
+      for(const check of checks)add(row,'code',check+' ✓');
+      if(finding.truncated)add(row,'span','…');
+      add(row,'code',exit+' ×','maya-exit');
+    }
+    if(finding.observation)add(box,'div',finding.observation,'maya-unused');
+    content.prepend(box);
+  }
   function explain(title,next){
-    page(title,next.explain);
+    page(next.finding?.title||title,next.explain);
+    if(next.finding)showFinding(next.finding);
     if(next.fault){
       const {pins,indices}=next.fault;
       const wires=read().wires;
       const detail=document.createElement('div');
       detail.className='maya-evidence';
       const label=document.createElement('strong');
-      label.textContent=indices.length?'Проверь соединение':'Проверь разрыв';
+      label.textContent=next.text;
       detail.append(label);
       const pairs=indices.length?indices.flatMap(i=>wires[i]?[[wires[i].a,wires[i].b]]:[]):[pins];
       for(const pair of pairs){
         const row=document.createElement('div');
         row.textContent=pair.map(displayPin).join(indices.length?' ↔ ':' ⋯ ');
+        detail.append(row);
+      }
+      if(next.reference){
+        const row=document.createElement('code');
+        row.textContent='Строка '+next.reference.line+' · '+next.reference.fragment;
         detail.append(row);
       }
       content.prepend(detail);
@@ -352,7 +408,8 @@ export function mountMaya({board,stage,pins,read}){
         content.append(edit);
       }
     }
-    action('Показать на верстаке',()=>show(next),'primary').focus();
+    action(locateLabel(next),()=>show(next),'primary').focus({preventScroll:true});
+    if(next.reference)action('Сверить со строкой '+next.reference.line,()=>show({...next,target:'code',fault:null,finding:next.reference}));
     action('← Другой вопрос',menu,'muted');
   }
   function tour(){
@@ -369,12 +426,19 @@ export function mountMaya({board,stage,pins,read}){
   function menu(){
     if(!active)return;
     const state=read();
-    const next=mentorHint(state);
-    page('Мая',next.text);
+    const inspect=!esp&&!state.meter&&!state.selected&&state.wires.length;
+    const next=mentorHint(state,inspect?'error':'next');
+    page(next.finding?.title||'Мая',next.text);
     if(level!=='observe'){
-      action('Покажи, где это',()=>show(next),'primary');
-      action('Объясни, как это работает',()=>explain('Как это работает',next),'maya-hint');
-      action('Помоги найти ошибку',()=>explain('Ищем причину',mentorHint(read(),'error')),'maya-hint');
+      const diagnose=()=>explain('Ищем причину',mentorHint(read(),'error'));
+      if(needsHelp(next)){
+        action('Помоги найти ошибку',diagnose,'maya-hint primary');
+        action(locateLabel(next),()=>show(next));
+      }else{
+        action('Покажи, где это',()=>show(next),'primary');
+        action('Объясни, как это работает',()=>explain('Как это работает',next),'maya-hint');
+        action('Помоги найти ошибку',diagnose,'maya-hint');
+      }
       if(!esp)action('Экскурсия по верстаку',tour);
     }else action('Как проверить себя?',()=>explain('Самопроверка',next));
     if(!esp)action(quiet?'Вернуть Маю на стол':'Попробую самостоятельно',()=>{
@@ -387,13 +451,12 @@ export function mountMaya({board,stage,pins,read}){
     content.querySelector('button').focus({preventScroll:true});
   }
   actor.onclick=$('maya-ask').onclick=e=>{e.stopPropagation();menu();};
-  $('maya-why').onclick=e=>{
+  $('maya-why').onclick=codeNote.onclick=e=>{
     e.stopPropagation();
-    if(!tip?.fault)return;
     dialog.showModal();
-    explain('Разберём цепь',tip);
+    explain('Разберём цепь',mentorHint(read(),'error'));
   };
-  $('maya-locate').onclick=()=>{if(tip)mark(tip.target,true,tip.fault);};
+  $('maya-locate').onclick=()=>{if(tip)mark(tip.target,true,tip.fault,tip.finding);};
   call.onclick=menu;
   $('maya-close').onclick=()=>dialog.close();
   dialog.addEventListener('keydown',e=>e.stopPropagation());
@@ -426,9 +489,5 @@ export function mountMaya({board,stage,pins,read}){
   });
   $('meter-toggle').addEventListener('click',()=>react('meter'));
   $('stop').addEventListener('click',()=>react('stop'));
-  $('code-editor').addEventListener('input',()=>{
-    clearTimeout(readTimer);
-    readTimer=setTimeout(()=>react('code'),650);
-  });
   return {close,react,reflow,paintWires};
 }

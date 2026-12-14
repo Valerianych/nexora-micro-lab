@@ -1,6 +1,8 @@
 import {inspectCircuit,inspectSensor} from './engine.js';
 import {displayPin,pinDescription} from './circuit-labels.js';
 import {wiringDiagnosis} from './wiring-diagnosis.js';
+import {maskText} from './arduino-language.js';
+import {sketchDiagnosis} from './maya-diagnosis.js';
 
 // The mentor reads a snapshot. Only the simulator decides whether a repair passes.
 export function mentorLevel({mission,independent,mode,esp}){
@@ -9,11 +11,16 @@ export function mentorLevel({mission,independent,mode,esp}){
   return mission===0&&mode!=='transfer'?'guide':'ask';
 }
 
-export function codePin(code){
-  const source=code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"/g,' ');
-  const number=source.match(/\bledPin\s*=\s*(\d+)\s*;/)?.[1];
-  return number&&['2','12','13'].includes(number)?'uno:'+number:null;
+function outputReference(code){
+  const source=maskText(code);
+  const writes=[...source.matchAll(/\bdigitalWrite\s*\(\s*(\w+)\s*,\s*\w+\s*\)/g)];
+  const only=writes.length&&writes.every(m=>m[1]===writes[0][1])?writes[0]:null;
+  const match=only&&/^\d+$/.test(only[1])?only:/\bledPin\s*=\s*(\d+)\s*(?=;)/.exec(source);
+  if(!match)return null;
+  const from=match.index,to=from+match[0].trimEnd().length;
+  return {pin:'uno:'+match[1],range:{from,to},fragment:code.slice(from,to),line:code.slice(0,from).split('\n').length};
 }
+export const codePin=code=>outputReference(code)?.pin||null;
 
 export const toolsTour=[
   ['uno','Arduino Uno','Это плата. Числа рядом с контактами соответствуют номерам выводов в программе.'],
@@ -43,7 +50,7 @@ export function mentorHint(s,request='next'){
   if(s.unavailable)return question('run','Не удалось загрузить инструменты. Оставь схему как есть и попробуй снова.',s.error);
   const circuit=inspectCircuit(wires,false,breadboard);
   const {n,led,reason}=circuit;
-  const output=codePin(code);
+  const reference=outputReference(code),output=reference?.pin;
   const transfer=mode==='transfer';
   const inUse=id=>wires.some(w=>w.a===id||w.b===id);
   if(meter&&request!=='error')return hint('meter','Сейчас у тебя щупы. Для сборки нажми «К проводам».','Прибор показывает разность напряжений на щупах. Оставь чёрный на GND и выбери красным интересующий контакт.');
@@ -63,8 +70,16 @@ export function mentorHint(s,request='next'){
     return hint(selected,displayPin(selected)+'. Выбери второй контакт или нажми этот ещё раз для отмены.',pinDescription(selected),'watch');
   }
   const issue=wiringDiagnosis(s,circuit,output,!s.compileError&&(request==='error'||Boolean(s.error)));
-  if(issue)return issue;
+  if(issue){
+    if(issue.fault.kind==='output'&&reference&&(guide?.other==null||'uno:'+guide.other===output)){
+      issue.reference={...reference,message:issue.text};
+    }
+    return issue;
+  }
+  if(request==='error'&&(led||s.compiler))return sketchDiagnosis(s,circuit);
   if(s.compileError)return question('code','Скетч пока не запустился. Сначала загляни в редактор.',s.compileError);
+  if(request==='error'&&!wires.length)return hint('led','На столе пока нет проводов. Обе ножки светодиода свободны.',
+    'Даже если скетч переключает '+(output?outputName(output):'выход')+', ток через светодиод пока не пойдёт. Нужен замкнутый путь от выхода через светодиод и резистор обратно к GND.');
   if(guide?.hint&&guide.kind==='error')return question(guide.focus==='output'?guide.source:'code',guide.other!=null?'Провод и импульсы на разных выводах. Сверим их?':'Сравни две линии сигнала. Нажми на меня, чтобы разобрать причину.',guide.hint);
   if(transfer&&!led)return question('uno:12','Второй маяк ждёт сигнал на D12. Что потребуется изменить?','Сначала посмотри, откуда идёт сигнальный провод. Затем проверь номер выхода в скетче.');
   if(led&&mission<2&&output&&led.source!==output)return question('code','Провод на '+outputName(led.source)+', в ledPin записано '+output.slice(4)+'. Куда уйдёт сигнал?','Сопоставь место подключения с номером в коде. Мультиметр поможет найти вывод с импульсами.');
@@ -78,15 +93,9 @@ export function mentorHint(s,request='next'){
     return hint('led','Проследи путь от выхода через LED и резистор обратно к GND.',reason);
   }
   if((mission===6||mission===7)&&!inspectSensor(wires,breadboard).connected)return question('sensor','Проверь три вывода датчика. Где питание, земля и сигнал?',inspectSensor(wires,breadboard).reason);
-  if(s.error&&request==='error')return question('check','Проверка оставила наблюдение. Разберём его вместе?',s.error);
   if(mission===2)return question('button','Что прочитает D2 при нажатии? Сравни два состояния кнопки.','В режиме INPUT_PULLUP на отпущенной кнопке вход HIGH. При нажатии провод к GND переводит его в LOW. Проследи за веткой if.');
   if(mission===1&&!running)return question('code','Сколько раз за один цикл программа ждёт pauseMs?','Обе команды delay читают pauseMs. Полный цикл включает свет и темноту.');
-  if(mission===3&&mode==='observe')return hint('trace','Сколько вспышек проходит между длинными паузами?','Запусти исходную программу. Сосчитай вспышки на нижней линии и запиши длительность света и паузы.');
-  if(mission===3)return question('code','Какая часть for определяет число повторов?','Проследи за счётчиком на бумаге. Перед каждой вспышкой проверь, выполняется ли условие цикла.');
-  if(mission===4)return question('code','В каком порядке программа перебирает значения массива?','Нумерация начинается с нуля. Сравни длительность каждой вспышки со значением по соответствующему индексу.');
-  if(mission===5)return question('code','Чем отличаются два вызова blink?','Проследи, куда попадает аргумент каждого вызова и какая пауза от него зависит.');
-  if(mission===6||mission===7)return question('sensor','Что произойдёт прямо на границе температуры?','Запусти скетч. Попробуй значения чуть ниже порога, точно на пороге и немного выше. Сравни с условием в коде.');
+  if(mission>=3&&mission<=7)return sketchDiagnosis(s,circuit);
   if(running)return hint('trace','Жёлтые стрелки показывают ток в цепи светодиода. Куда он идёт после LED?','Стрелки показывают условное направление тока от выхода через резистор и светодиод к GND. В паузе ток через LED не идёт. Скорость стрелок условная.','watch');
-  if(request==='error')return hint('run','Цепь замкнута. Для проверки программы запусти плату.',reason);
   return hint('run','Цепь замкнута! Запускай скетч и смотри на внешний LED.',reason);
 }
